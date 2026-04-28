@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Contador</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/socket.io/4.0.1/socket.io.js"></script>
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden; /* Evita barras de desplazamiento en OBS */
+            color: white;
+            font-family: 'Arial Black', sans-serif;
+            font-size: 120px;
+            /* Contorno negro para que se lea en fondos claros */
+            text-shadow: 4px 4px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000, 1px 1px 0 #000;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="numero">{{ valor_inicial }}</div>
+
+    <script>
+        // Nos conectamos al servidor de Python
+        const socket = io("http://127.0.0.1:5000");
+
+        // Cuando Python nos mande la orden 'actualizar', cambiamos el número en pantalla
+        socket.on('actualizar', function(data) {
+            document.getElementById('numero').innerText = data.valor;
+        });
+    </script>
+</body>
+</html>
