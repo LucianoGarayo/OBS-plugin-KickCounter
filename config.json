@@ -1,4 +1,25 @@
 {
     "chatroom_id": 98636290,
-    "usuarios_permitidos": ["gigatester01", "licaon465", "tintins2"]
+    "channel": "",
+    "usuarios_permitidos": ["gigatester01", "licaon465", "tintins2"],
+    "host": "127.0.0.1",
+    "puerto": 5000,
+    "api_token": "",
+    "permitir_negativos": true,
+    "max_cambio": 100000,
+    "perfil_inicial": "Principal",
+    "mostrar_perfil": false,
+    "overlay": {
+        "color": "#ffffff",
+        "contorno": "#000000",
+        "font_size": 120,
+        "font_family": "Arial Black",
+        "prefijo": "",
+        "sufijo": "",
+        "separador_miles": true,
+        "animacion": true,
+        "horizontal": "left",
+        "vertical": "top",
+        "fondo": "transparent"
+    }
 }

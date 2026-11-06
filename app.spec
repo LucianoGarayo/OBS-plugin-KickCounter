@@ -5,10 +5,26 @@ a = Analysis(
     ['app.py'],
     pathex=[],
     binaries=[],
-    datas=[],
-    hiddenimports=['engineio.async_drivers.threading'],
+    datas=[
+        ('templates', 'templates'),
+        ('config.json', '.'),
+    ],
+    hiddenimports=[
+        'engineio.async_drivers.threading',
+        'simple_websocket',
+        'ui_desktop',
+    ],
     hookspath=[],
-    hooksconfig={},
+    hooksconfig={
+        # En Linux, PyGObject (gi) se usa para el icono de la bandeja.
+        # No empaquetamos todos los iconos/temas/traducciones de GTK:
+        # el sistema ya los tiene y eso hace la compilación mucho más rápida.
+        'gi': {
+            'icons': [],
+            'themes': [],
+            'languages': [],
+        },
+    },
     runtime_hooks=[],
     excludes=[],
     noarchive=False,
@@ -22,7 +38,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name='app',
+    name='ContadorKick',
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

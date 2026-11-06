@@ -1,0 +1,6 @@
+Flask>=2.2
+Flask-SocketIO>=5.3
+simple-websocket>=1.0
+websocket-client>=1.6
+pystray>=0.19
+Pillow>=9.0

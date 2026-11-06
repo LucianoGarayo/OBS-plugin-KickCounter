@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Perfiles - Contador Kick</title>
+    <style>
+        :root {
+            --fondo: #101418;
+            --panel: #1a2129;
+            --borde: #2b3642;
+            --texto: #eef3f8;
+            --suave: #9db0c3;
+            --verde: #53fc18;
+            --rojo: #ff5c5c;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px;
+            background: radial-gradient(circle at top, #1d2732, var(--fondo) 55%);
+            color: var(--texto);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .contenedor {
+            width: min(820px, 100%);
+            margin: 0 auto;
+        }
+
+        header {
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 28px;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            margin: 0 0 12px;
+            font-size: 17px;
+        }
+
+        p {
+            margin: 0;
+            color: var(--suave);
+        }
+
+        a {
+            color: var(--verde);
+        }
+
+        .panel {
+            margin-bottom: 16px;
+            padding: 18px;
+            background: var(--panel);
+            border: 1px solid var(--borde);
+            border-radius: 12px;
+        }
+
+        .activo {
+            color: var(--verde);
+            font-weight: 700;
+        }
+
+        form {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+        }
+
+        input[type="text"],
+        input[type="password"] {
+            flex: 1 1 220px;
+            min-width: 0;
+            padding: 10px 12px;
+            color: var(--texto);
+            background: #0d1116;
+            border: 1px solid var(--borde);
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        label.check {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            color: var(--suave);
+        }
+
+        button {
+            padding: 9px 14px;
+            color: #0c1008;
+            background: var(--verde);
+            border: 0;
+            border-radius: 8px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover { filter: brightness(1.08); }
+
+        button:disabled {
+            color: var(--suave);
+            background: #2a3541;
+            cursor: default;
+        }
+
+        button.secundario {
+            color: var(--texto);
+            background: #2a3541;
+        }
+
+        button.peligro {
+            color: #fff;
+            background: #a93232;
+        }
+
+        .fila {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            padding: 12px 0;
+            border-top: 1px solid var(--borde);
+        }
+
+        .fila:first-child { border-top: 0; }
+
+        .nombre {
+            flex: 1 1 180px;
+            min-width: 0;
+            overflow-wrap: anywhere;
+            font-weight: 600;
+        }
+
+        .contador {
+            min-width: 64px;
+            color: var(--verde);
+            font-variant-numeric: tabular-nums;
+            text-align: right;
+            font-weight: 700;
+        }
+
+        .acciones {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        #mensaje {
+            min-height: 22px;
+            margin-top: 4px;
+            color: var(--suave);
+        }
+
+        #mensaje.error { color: var(--rojo); }
+
+        details summary {
+            color: var(--suave);
+            cursor: pointer;
+        }
+
+        details[open] summary { margin-bottom: 10px; }
+
+        .token form { margin-top: 10px; }
+    </style>
+</head>
+<body>
+    <div class="contenedor">
+        <header>
+            <h1>Perfiles de juego</h1>
+            <p>
+                Perfil activo: <strong id="activo" class="activo">...</strong>
+                &middot; <a href="/" target="_blank" rel="noopener">Abrir overlay</a>
+            </p>
+        </header>
+
+        <section class="panel">
+            <h2>Agregar perfil</h2>
+            <form id="form-crear">
+                <input id="nuevo-nombre" type="text" maxlength="40"
+                       placeholder="Ej: Minecraft, Elden Ring..." required>
+                <label class="check">
+                    <input id="activar-nuevo" type="checkbox">
+                    Activar al crear
+                </label>
+                <button type="submit">Agregar</button>
+            </form>
+        </section>
+
+        <section class="panel">
+            <h2>Perfiles</h2>
+            <div id="lista"></div>
+        </section>
+
+        <section class="panel token">
+            <details>
+                <summary>Token de API (solo si está configurado)</summary>
+                <form id="form-token">
+                    <input id="token" type="password" placeholder="X-API-Token">
+                    <button type="submit" class="secundario">Guardar token</button>
+                </form>
+                <p>Se guarda solo en esta pestaña (sessionStorage).</p>
+            </details>
+        </section>
+
+        <div id="mensaje"></div>
+    </div>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        let token = sessionStorage.getItem('contador_kick_token') || '';
+        let ultimoResumen = '';
+
+        $('token').value = token;
+
+        function cabeceras() {
+            const cabeceras = { 'Content-Type': 'application/json' };
+            if (token) {
+                cabeceras['X-API-Token'] = token;
+            }
+            return cabeceras;
+        }
+
+        async function api(metodo, datos) {
+            const opciones = { method: metodo, headers: cabeceras() };
+            if (datos !== undefined) {
+                opciones.body = JSON.stringify(datos);
+            }
+
+            const respuesta = await fetch('/api/profiles', opciones);
+            let cuerpo = {};
+            try {
+                cuerpo = await respuesta.json();
+            } catch (error) {
+                cuerpo = {};
+            }
+
+            if (!respuesta.ok) {
+                throw new Error(cuerpo.error || ('Error HTTP ' + respuesta.status));
+            }
+            return cuerpo;
+        }
+
+        function mostrar(texto, esError) {
+            const mensaje = $('mensaje');
+            mensaje.textContent = texto || '';
+            mensaje.className = esError ? 'error' : '';
+        }
+
+        function formatear(valor) {
+            return Number(valor).toLocaleString('es-AR');
+        }
+
+        function boton(texto, clase, accion) {
+            const elemento = document.createElement('button');
+            elemento.type = 'button';
+            elemento.textContent = texto;
+            if (clase) {
+                elemento.className = clase;
+            }
+            elemento.addEventListener('click', accion);
+            return elemento;
+        }
+
+        function render(resumen) {
+            const serializado = JSON.stringify(resumen);
+            if (serializado === ultimoResumen) {
+                return;
+            }
+            ultimoResumen = serializado;
+
+            $('activo').textContent = resumen.activo || '(sin perfil)';
+            const lista = $('lista');
+            lista.replaceChildren();
+
+            if (!resumen.perfiles.length) {
+                const vacio = document.createElement('p');
+                vacio.textContent = 'No hay perfiles.';
+                lista.appendChild(vacio);
+                return;
+            }
+
+            for (const perfil of resumen.perfiles) {
+                const fila = document.createElement('div');
+                fila.className = 'fila';
+
+                const nombre = document.createElement('span');
+                nombre.className = 'nombre';
+                nombre.textContent = perfil.nombre;
+
+                const contador = document.createElement('span');
+                contador.className = 'contador';
+                contador.textContent = formatear(perfil.contador);
+
+                const acciones = document.createElement('span');
+                acciones.className = 'acciones';
+
+                const activar = boton(
+                    perfil.activo ? 'Activo' : 'Activar',
+                    '',
+                    () => ejecutar({ accion: 'switch', nombre: perfil.nombre })
+                );
+                activar.disabled = perfil.activo;
+
+                const renombrar = boton(
+                    'Renombrar',
+                    'secundario',
+                    () => {
+                        const nuevo = prompt('Nuevo nombre:', perfil.nombre);
+                        if (nuevo !== null) {
+                            ejecutar({
+                                accion: 'rename',
+                                nombre: perfil.nombre,
+                                nuevo_nombre: nuevo
+                            });
+                        }
+                    }
+                );
+
+                const borrar = boton(
+                    'Borrar',
+                    'peligro',
+                    () => {
+                        if (confirm('¿Borrar el perfil "' + perfil.nombre + '"?')) {
+                            ejecutar({ accion: 'delete', nombre: perfil.nombre });
+                        }
+                    }
+                );
+                borrar.disabled = perfil.activo;
+                borrar.title = perfil.activo
+                    ? 'No se puede borrar el perfil activo'
+                    : '';
+
+                acciones.append(activar, renombrar, borrar);
+                fila.append(nombre, contador, acciones);
+                lista.appendChild(fila);
+            }
+        }
+
+        async function cargar() {
+            try {
+                const resumen = await api('GET');
+                render(resumen);
+            } catch (error) {
+                mostrar(error.message, true);
+            }
+        }
+
+        async function ejecutar(datos) {
+            try {
+                const resumen = await api('POST', datos);
+                ultimoResumen = '';
+                render(resumen);
+                mostrar('Cambios guardados.');
+            } catch (error) {
+                mostrar(error.message, true);
+            }
+        }
+
+        $('form-crear').addEventListener('submit', async (evento) => {
+            evento.preventDefault();
+            const nombre = $('nuevo-nombre').value.trim();
+            if (!nombre) {
+                return;
+            }
+            await ejecutar({
+                nombre: nombre,
+                activar: $('activar-nuevo').checked
+            });
+            $('nuevo-nombre').value = '';
+            $('activar-nuevo').checked = false;
+        });
+
+        $('form-token').addEventListener('submit', (evento) => {
+            evento.preventDefault();
+            token = $('token').value.trim();
+            sessionStorage.setItem('contador_kick_token', token);
+            ultimoResumen = '';
+            mostrar(token ? 'Token guardado.' : 'Token borrado.');
+            cargar();
+        });
+
+        cargar();
+        setInterval(cargar, 5000);
+    </script>
+</body>
+</html>

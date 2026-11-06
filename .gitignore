@@ -1,0 +1,16 @@
+__pycache__/
+*.py[cod]
+
+# Archivos generados en tiempo de ejecución
+contador.log
+contador.log.*
+error_config.txt
+error_servidor.txt
+perfiles.json
+perfiles.json.bak
+
+# Salida de PyInstaller y entorno de compilación
+build/
+dist/
+.build-linux/
+.venv-build/
