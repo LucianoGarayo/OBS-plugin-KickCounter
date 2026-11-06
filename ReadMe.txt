@@ -4,6 +4,8 @@ Contador en vivo para OBS controlado desde el chat de Kick. El programa escucha 
 
 Incluye **perfiles de juego**: podés tener un contador distinto para cada juego y cambiar entre ellos en caliente, sin cerrar la aplicación ni tocar OBS.
 
+Para una guía simple, paso a paso, mirá el [Manual de usuario](Manual%20de%20usuario.md).
+
 ---
 
 ## Requisitos
