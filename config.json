@@ -9,6 +9,7 @@
     "max_cambio": 100000,
     "perfil_inicial": "Principal",
     "mostrar_perfil": false,
+    "asistente_completado": false,
     "overlay": {
         "color": "#ffffff",
         "contorno": "#000000",
@@ -21,5 +22,25 @@
         "horizontal": "left",
         "vertical": "top",
         "fondo": "transparent"
+    },
+    "hotkeys": {
+        "activo": false,
+        "sumar": "<ctrl>+<alt>+up",
+        "restar": "<ctrl>+<alt>+down",
+        "reset": "<ctrl>+<alt>+0",
+        "cantidad": 1
+    },
+    "obs": {
+        "activo": false,
+        "host": "127.0.0.1",
+        "puerto": 4455,
+        "password": "",
+        "escena": "",
+        "fuente": "Contador Kick",
+        "ancho": 1920,
+        "alto": 1080
+    },
+    "copias": {
+        "maximo": 20
     }
 }

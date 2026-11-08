@@ -1,5 +1,7 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+import sys
+
 
 a = Analysis(
     ['app.py'],
@@ -13,7 +15,14 @@ a = Analysis(
         'engineio.async_drivers.threading',
         'simple_websocket',
         'ui_desktop',
-    ],
+        'ui_tk',
+        'hotkeys',
+        'obs_client',
+    ] + (
+        ['tkinter', 'tkinter.ttk', 'tkinter.messagebox', 'tkinter.simpledialog', 'pynput.keyboard']
+        if sys.platform == 'win32' or sys.platform == 'darwin'
+        else ['Xlib']
+    ),
     hookspath=[],
     hooksconfig={
         # En Linux, PyGObject (gi) se usa para el icono de la bandeja.

@@ -2,6 +2,8 @@
 
 Contador Kick es un contador para tus transmisiones. Suma o resta puntos en pantalla y se puede controlar desde una ventana, una página web o el chat de Kick. También permite tener un contador distinto para cada juego.
 
+Incluye una página de configuración con vista previa del overlay, atajos de teclado globales, integración con OBS WebSocket y copias de seguridad automáticas.
+
 ---
 
 ## 1. Configuración inicial
@@ -18,6 +20,10 @@ Al abrirse, aparece un icono verde y negro en la bandeja del sistema (al lado de
 Desde ese icono podés abrir el overlay, administrar los perfiles, abrir la ventana, reiniciar el contador activo o cerrar el programa por completo.
 
 ### 1.2. Conectar con tu canal de Kick
+
+La forma más fácil es usar la página de configuración o el asistente. Al abrir el programa por primera vez, se abre el navegador en el **Asistente de configuración**, que te guía en tres pasos. Si no se abrió, entrá a `http://127.0.0.1:5000/configuracion` o elegí **Configuración** en el icono de la bandeja.
+
+También podés editar `config.json` a mano:
 
 1. Abrí `config.json` con el Bloc de notas o un editor de texto.
 2. Buscá la línea `"channel"` y escribí el nombre de tu canal, sin `@`. Por ejemplo:
@@ -74,7 +80,7 @@ Dentro de `"overlay"` podés cambiar el aspecto del contador:
 | `vertical` | Posición vertical: `top`, `middle` o `bottom`. |
 | `fondo` | Color de fondo. Usá `"transparent"` para que OBS muestre solo el número. |
 
-Después de cambiar estos valores, guardá `config.json` y reiniciá el programa.
+Después de cambiar estos valores podés guardar `config.json` y reiniciar el programa, o usar la página de configuración para ver el resultado al instante y aplicarlo sin reiniciar.
 
 ### 1.6. Mostrar el contador en OBS
 
@@ -86,7 +92,7 @@ Después de cambiar estos valores, guardá `config.json` y reiniciá el programa
 
 Para ver cómo queda sin abrir OBS, usá **Abrir overlay** desde el icono de la bandeja.
 
-Los cambios del contador y de los perfiles se guardan solos. Los cambios de `config.json` necesitan que reinicies el programa.
+Los cambios del contador y de los perfiles se guardan solos. Los cambios de estilo hechos desde la página de configuración se aplican en vivo; los cambios de `host` o `puerto` necesitan reiniciar el programa.
 
 ---
 
@@ -113,13 +119,13 @@ La página se actualiza sola cada pocos segundos. Cuando guardás un cambio, apa
 
 La sección **Token de API** solo se usa si el programa está protegido con un token. Si no configuraste uno, podés ignorarla.
 
-> El administrador web sirve para manejar los perfiles. El valor del contador se cambia desde la ventana de escritorio o desde el chat.
+> El administrador web sirve para manejar los perfiles. Para cambiar el canal, el estilo, los atajos o OBS, usá la página de configuración (sección 5).
 
 ---
 
 ## 3. Ventana de escritorio
 
-En Linux, el programa abre una ventana pequeña pensada para dejar en una esquina.
+El programa abre una ventana pequeña pensada para dejar en una esquina. En Linux usa GTK y en Windows/macOS usa Tkinter; si una interfaz no está disponible, prueba la otra.
 
 Si la cerraste, podés volver a abrirla desde el icono de la bandeja con **Abrir ventana**.
 
@@ -133,6 +139,9 @@ La ventana se coloca en la esquina inferior derecha y queda siempre visible sobr
 - **Campo del centro:** cantidad que querés sumar o restar. Por defecto muestra `1`.
 - **Botón −:** resta la cantidad indicada.
 - **Botón +:** suma la cantidad indicada.
+- **Ajustes:** abre la página de configuración.
+- **Overlay:** abre el overlay en el navegador.
+- **Asistente:** abre el asistente de configuración.
 
 Si escribís un número y presionás **Enter**, se suma. Para restar, usá el botón **−**.
 
@@ -144,7 +153,7 @@ Al hacer clic en la **X** aparece una pregunta:
 - **Cerrar la aplicación:** cierra todo.
 - **Cancelar:** no hace nada.
 
-En Windows la ventana de escritorio no está disponible. En ese caso se usa el icono de la bandeja y el administrador web.
+En Windows ahora también está disponible la ventana de escritorio. Si no se puede abrir, el programa sigue funcionando con el icono de la bandeja y el administrador web.
 
 ---
 
@@ -172,19 +181,159 @@ Notas:
 
 ---
 
-## 5. Problemas frecuentes
+## 5. Página de configuración y editor del overlay
+
+Es la página más importante para dejar todo listo sin editar archivos.
+
+Para abrirla:
+
+- En el navegador: `http://127.0.0.1:5000/configuracion`
+- Desde el icono de la bandeja: **Configuración**
+- Desde la ventana de escritorio: botón **Ajustes**
+
+Arriba vas a ver tres accesos rápidos: **Abrir overlay**, **Perfiles** y el estado del chat, los atajos y OBS.
+
+La página tiene tres partes:
+
+1. **Canal y permisos:** nombre del canal, número de chat (opcional), usuarios permitidos, máximo por comando, token de API y opciones como permitir negativos o mostrar el perfil.
+2. **Estilo del overlay:** colores del número, contorno y fondo, tipo y tamaño de letra, texto antes y después del número, separador de miles, animación y posición.
+3. **Atajos, OBS y copias:** atajos globales, conexión con OBS y administración de copias de seguridad.
+
+Al lado derecho hay una **vista previa** que usa el valor real del contador. Los cambios de color, tamaño, letra y posición se ven al instante, pero no se guardan hasta presionar **Guardar cambios**. Para volver atrás, usá **Descartar cambios**.
+
+### Secretos y token
+
+El token de API y la contraseña de OBS nunca se muestran en la página. Si dejás esos campos vacíos, se conserva el valor guardado. Si querés borrarlos, marcá **Quitar el token actual** o **Quitar la contraseña guardada**.
+
+Si el programa tiene token, la página te lo pide antes de mostrar la configuración. El token se guarda solo en esa pestaña del navegador.
+
+### Qué se aplica al instante
+
+- El estilo del overlay se actualiza en las fuentes de OBS que ya estén abiertas.
+- Los atajos y la conexión con OBS se vuelven a configurar solos.
+- El chat se reconecta si cambiás el canal.
+- Los cambios de **servidor** o **puerto** del programa necesitan reiniciar la aplicación.
+
+---
+
+## 6. Atajos de teclado globales
+
+Sirven para sumar, restar o reiniciar sin enfocar la ventana del contador. Funcionan aunque estés usando OBS o el juego.
+
+Para activarlos:
+
+1. Abrí la página de configuración.
+2. Marcá **Activar atajos globales**.
+3. Escribí las combinaciones. El formato es con `+` y las teclas especiales entre `<>`. Por ejemplo:
+
+   ```text
+   <ctrl>+<alt>+up
+   <ctrl>+<alt>+down
+   <ctrl>+<alt>+0
+   <ctrl>+<alt>+F8
+   ```
+
+4. Elegí la **cantidad por atajo**. Si ponés `5`, cada vez que uses el atajo suma o resta 5.
+5. Guardá los cambios.
+
+El estado de los atajos aparece en la página de configuración y en **Estado**. Si una combinación ya la usa otro programa, el sistema puede rechazarla; probá con otra.
+
+En Linux los atajos usan X11. En Wayland pueden no funcionar según la distribución. En Windows y macOS funcionan con el sistema operativo.
+
+---
+
+## 7. Integración con OBS WebSocket
+
+El programa puede crear o actualizar solo la fuente de tipo **Navegador** en OBS, sin que tengas que copiar la dirección a mano.
+
+Primero activá WebSocket en OBS:
+
+1. Abrí OBS.
+2. Andá a **Herramientas → Configuración de WebSocket**.
+3. Marcá **Habilitar servidor WebSocket**.
+4. Anotá el **puerto** (por defecto `4455`) y la **contraseña** si la tiene.
+
+Después, en la página de configuración:
+
+1. En **Integración con OBS**, completá el servidor (`127.0.0.1` si OBS está en la misma computadora), el puerto y la contraseña.
+2. Si querés, elegí una **escena**. Si la dejás vacía, se usa la escena que está al aire.
+3. Elegí el **nombre de la fuente** (por defecto `Contador Kick`) y el ancho y alto.
+4. Presioná **Probar conexión** para comprobar los datos.
+5. Presioná **Aplicar ahora** para crear o actualizar la fuente.
+6. Si marcás **Crear o actualizar la fuente al iniciar**, se hace solo cada vez que abrís el programa.
+
+La fuente usa automáticamente la dirección del overlay. Si cambiás el puerto del programa, volvé a aplicar la fuente desde la página de configuración.
+
+---
+
+## 8. Copias de seguridad, exportar e importar
+
+Las copias guardan **los perfiles y la configuración** en la carpeta `copias`, al lado del programa.
+
+El programa crea una copia automáticamente:
+
+- Al iniciar.
+- Antes de guardar la configuración.
+- Antes de importar un respaldo.
+- Antes de restaurar una copia.
+
+Se conservan las últimas 20 copias por defecto. Podés cambiar ese número en **Copias a conservar**.
+
+Desde la página de configuración también podés:
+
+- **Crear copia ahora:** guarda una copia manual.
+- **Exportar:** descarga un archivo JSON con perfiles y configuración.
+- **Importar:** carga un archivo exportado o una copia.
+- **Restaurar:** vuelve al estado de una copia de la lista. Antes de restaurar se guarda el estado actual.
+
+Desde el icono de la bandeja también está **Crear copia de seguridad**.
+
+> Los respaldos incluyen el token de API y la contraseña de OBS. Guardalos en un lugar privado y no los compartas.
+
+---
+
+## 9. Asistente de configuración
+
+Es una guía de tres pasos para dejar el programa listo la primera vez.
+
+Se abre solo la primera vez que iniciás el programa. También lo podés abrir desde:
+
+- El icono de la bandeja: **Asistente de configuración**.
+- La ventana de escritorio: botón **Asistente**.
+- El navegador: `http://127.0.0.1:5000/configuracion?asistente=1`
+
+Los pasos son:
+
+1. **Canal y permisos:** nombre del canal, usuarios y token.
+2. **Estilo del overlay:** colores, tamaño y posición, con vista previa.
+3. **Atajos, OBS y copias:** todo lo opcional.
+
+Al presionar **Finalizar** se guarda la configuración y el asistente no vuelve a abrirse solo. Si querés repasarlo, abrilo desde la bandeja.
+
+---
+
+## 10. Problemas frecuentes
 
 **No pasan los comandos del chat**
 Revisá que tu usuario esté en `"usuarios_permitidos"`, que el canal esté bien escrito y que el programa esté conectado.
 
 **OBS no muestra el contador**
-Verificá que en la fuente Navegador esté la dirección `http://127.0.0.1:5000` y que el programa esté abierto. Probá actualizar la fuente.
+Verificá que en la fuente Navegador esté la dirección `http://127.0.0.1:5000` y que el programa esté abierto. Probá actualizar la fuente. También podés usar **Aplicar ahora** en la página de configuración.
+
+**OBS WebSocket no conecta**
+Revisá que WebSocket esté habilitado en OBS, que el puerto coincida (normalmente `4455`) y que la contraseña sea correcta. Usá **Probar conexión** para ver el error exacto.
+
+**No aparecen los atajos**
+Puede que estén desactivados o que otra aplicación use la misma combinación. En Linux, Wayland puede impedir los atajos globales. Probá una combinación distinta y guardá de nuevo.
 
 **No aparece el icono en la bandeja**
 En Linux puede faltar el complemento de indicadores del panel. Mientras tanto, podés abrir el administrador web desde el navegador.
 
 **Cambié `config.json` y no veo el cambio**
-Cerrá y volvé a abrir el programa.
+Cerrá y volvé a abrir el programa. Para evitar reinicios, usá la página de configuración: la mayoría de los cambios se aplican al instante.
 
 **No puedo borrar un perfil**
 Es el perfil activo. Activá otro perfil y después borralo.
+
+**Se me borró la configuración o un perfil**
+Entrá a la página de configuración y revisá la lista de **Copias de seguridad**. También podés importar un archivo exportado.

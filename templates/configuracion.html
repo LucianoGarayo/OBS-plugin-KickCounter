@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Configuración - Contador Kick</title>
+    <style>
+        :root {
+            --fondo: #101418;
+            --panel: #1a2129;
+            --panel-2: #141b22;
+            --borde: #2b3642;
+            --texto: #eef3f8;
+            --suave: #9db0c3;
+            --verde: #53fc18;
+            --rojo: #ff5c5c;
+            --amarillo: #ffd166;
+        }
+
+        * { box-sizing: border-box; }
+
+        body {
+            margin: 0;
+            min-height: 100vh;
+            padding: 24px;
+            background: radial-gradient(circle at top, #1d2732, var(--fondo) 55%);
+            color: var(--texto);
+            font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+        }
+
+        .contenedor {
+            width: min(1180px, 100%);
+            margin: 0 auto;
+        }
+
+        .oculto { display: none !important; }
+
+        header {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 12px;
+            align-items: flex-end;
+            justify-content: space-between;
+            margin-bottom: 20px;
+        }
+
+        h1 {
+            margin: 0 0 6px;
+            font-size: 28px;
+            letter-spacing: -0.02em;
+        }
+
+        h2 {
+            margin: 0 0 14px;
+            font-size: 17px;
+        }
+
+        h3 {
+            margin: 18px 0 10px;
+            font-size: 14px;
+            color: var(--suave);
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+        }
+
+        p {
+            margin: 0;
+            color: var(--suave);
+            line-height: 1.5;
+        }
+
+        a {
+            color: var(--verde);
+        }
+
+        nav {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+        }
+
+        nav a {
+            padding: 8px 12px;
+            color: var(--texto);
+            background: var(--panel);
+            border: 1px solid var(--borde);
+            border-radius: 8px;
+            text-decoration: none;
+        }
+
+        nav a:hover { border-color: var(--verde); }
+
+        .layout {
+            display: grid;
+            grid-template-columns: minmax(0, 1.15fr) minmax(320px, 0.85fr);
+            gap: 18px;
+            align-items: start;
+        }
+
+        .panel {
+            margin-bottom: 16px;
+            padding: 18px;
+            background: var(--panel);
+            border: 1px solid var(--borde);
+            border-radius: 12px;
+        }
+
+        .panel p + p { margin-top: 8px; }
+
+        .campos {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+            gap: 12px;
+        }
+
+        .campo {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+            min-width: 0;
+        }
+
+        .campo.ancho { grid-column: 1 / -1; }
+
+        label {
+            color: var(--suave);
+            font-size: 13px;
+        }
+
+        input[type="text"],
+        input[type="password"],
+        input[type="number"],
+        select,
+        textarea {
+            width: 100%;
+            padding: 9px 11px;
+            color: var(--texto);
+            background: #0d1116;
+            border: 1px solid var(--borde);
+            border-radius: 8px;
+            font: inherit;
+        }
+
+        textarea { min-height: 64px; resize: vertical; }
+
+        input:focus,
+        select:focus,
+        textarea:focus {
+            outline: none;
+            border-color: var(--verde);
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--verde);
+        }
+
+        input[type="color"] {
+            width: 44px;
+            height: 36px;
+            padding: 2px;
+            background: #0d1116;
+            border: 1px solid var(--borde);
+            border-radius: 8px;
+            cursor: pointer;
+        }
+
+        .campo-color {
+            display: flex;
+            gap: 8px;
+        }
+
+        .campo-color input[type="text"] { flex: 1; }
+
+        .fila-check {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 14px;
+        }
+
+        .check {
+            display: flex;
+            gap: 7px;
+            align-items: center;
+            color: var(--texto);
+            font-size: 13px;
+        }
+
+        .check input { accent-color: var(--verde); }
+
+        .ayuda {
+            color: var(--suave);
+            font-size: 12px;
+            line-height: 1.45;
+        }
+
+        .acciones {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            margin-top: 14px;
+        }
+
+        button {
+            padding: 9px 14px;
+            color: #0c1008;
+            background: var(--verde);
+            border: 0;
+            border-radius: 8px;
+            font: inherit;
+            font-weight: 700;
+            cursor: pointer;
+        }
+
+        button:hover { filter: brightness(1.08); }
+
+        button:disabled {
+            color: var(--suave);
+            background: #2a3541;
+            cursor: default;
+        }
+
+        button.secundario {
+            color: var(--texto);
+            background: #2a3541;
+        }
+
+        button.peligro {
+            color: #fff;
+            background: #a93232;
+        }
+
+        .preview-panel {
+            position: sticky;
+            top: 18px;
+        }
+
+        .preview-marco {
+            position: relative;
+            width: 100%;
+            height: 280px;
+            overflow: hidden;
+            background-color: #0b0f13;
+            background-image:
+                linear-gradient(45deg, #151c23 25%, transparent 25%),
+                linear-gradient(-45deg, #151c23 25%, transparent 25%),
+                linear-gradient(45deg, transparent 75%, #151c23 75%),
+                linear-gradient(-45deg, transparent 75%, #151c23 75%);
+            background-size: 24px 24px;
+            background-position: 0 0, 0 12px, 12px -12px, -12px 0;
+            border: 1px solid var(--borde);
+            border-radius: 10px;
+        }
+
+        .preview-marco iframe {
+            width: 100%;
+            height: 100%;
+            border: 0;
+            background: transparent;
+        }
+
+        .preview-panel .ayuda { margin-top: 10px; }
+
+        .estado-lista {
+            display: grid;
+            gap: 8px;
+        }
+
+        .estado-item {
+            display: flex;
+            gap: 8px;
+            align-items: flex-start;
+            padding: 9px 10px;
+            background: var(--panel-2);
+            border: 1px solid var(--borde);
+            border-radius: 8px;
+            font-size: 13px;
+        }
+
+        .punto {
+            flex: 0 0 auto;
+            width: 9px;
+            height: 9px;
+            margin-top: 5px;
+            border-radius: 50%;
+            background: var(--rojo);
+        }
+
+        .punto.ok { background: var(--verde); }
+        .punto.aviso { background: var(--amarillo); }
+
+        .mensaje {
+            min-height: 22px;
+            margin-top: 6px;
+            color: var(--suave);
+            font-size: 14px;
+        }
+
+        .mensaje.error { color: var(--rojo); }
+        .mensaje.ok { color: var(--verde); }
+
+        .lista-copias {
+            display: grid;
+            gap: 8px;
+            margin-top: 10px;
+        }
+
+        .copia {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 8px;
+            align-items: center;
+            padding: 10px;
+            background: var(--panel-2);
+            border: 1px solid var(--borde);
+            border-radius: 8px;
+        }
+
+        .copia .datos {
+            flex: 1 1 200px;
+            min-width: 0;
+            font-size: 13px;
+        }
+
+        .copia .nombre-copia {
+            display: block;
+            overflow-wrap: anywhere;
+            font-weight: 600;
+        }
+
+        .copia .meta {
+            color: var(--suave);
+            font-size: 12px;
+        }
+
+        .token-panel {
+            max-width: 520px;
+            margin: 40px auto;
+        }
+
+        .barra-asistente {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .pasos {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+            color: var(--suave);
+            font-size: 13px;
+        }
+
+        .paso-numero {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            width: 24px;
+            height: 24px;
+            color: var(--suave);
+            background: var(--panel-2);
+            border: 1px solid var(--borde);
+            border-radius: 50%;
+            font-weight: 700;
+        }
+
+        .paso-numero.activo {
+            color: #0c1008;
+            background: var(--verde);
+            border-color: var(--verde);
+        }
+
+        body.asistente .paso { display: none; }
+        body.asistente .paso.activo { display: block; }
+
+        @media (max-width: 900px) {
+            .layout { grid-template-columns: 1fr; }
+            .preview-panel { position: static; }
+        }
+
+        @media (max-width: 560px) {
+            body { padding: 14px; }
+            header { align-items: flex-start; }
+        }
+    </style>
+</head>
+<body>
+    <div class="contenedor">
+        <header>
+            <div>
+                <h1 id="titulo">Configuración</h1>
+                <p>
+                    Ajustá el canal, el estilo del overlay, los atajos y la
+                    integración con OBS sin editar archivos a mano.
+                </p>
+            </div>
+            <nav>
+                <a href="/" target="_blank" rel="noopener">Abrir overlay</a>
+                <a href="/perfiles">Perfiles</a>
+            </nav>
+        </header>
+
+        <section id="panel-token" class="panel token-panel oculto">
+            <h2>Token de API</h2>
+            <p>
+                Esta instalación está protegida con un token. Ingresalo para
+                poder ver y guardar la configuración.
+            </p>
+            <form id="form-token" class="acciones">
+                <input id="token" type="password" placeholder="X-API-Token"
+                       autocomplete="off">
+                <button type="submit">Entrar</button>
+            </form>
+        </section>
+
+        <main id="contenido" class="layout oculto">
+            <div>
+                <section id="barra-asistente" class="panel barra-asistente oculto">
+                    <div>
+                        <strong id="asistente-titulo">Paso 1 de 3</strong>
+                        <p id="asistente-ayuda" class="ayuda"></p>
+                    </div>
+                    <div class="pasos">
+                        <span class="paso-numero activo" data-indicador="1">1</span>
+                        <span class="paso-numero" data-indicador="2">2</span>
+                        <span class="paso-numero" data-indicador="3">3</span>
+                    </div>
+                    <div class="acciones" style="margin-top: 0;">
+                        <button type="button" id="paso-atras" class="secundario">
+                            Atrás
+                        </button>
+                        <button type="button" id="paso-siguiente">
+                            Siguiente
+                        </button>
+                        <button type="button" id="paso-finalizar" class="oculto">
+                            Finalizar
+                        </button>
+                    </div>
+                </section>
+
+                <form id="form-config">
+                    <section class="panel paso activo" data-paso="1">
+                        <h2>1. Canal y permisos</h2>
+                        <p class="ayuda">
+                            Completá el nombre de tu canal de Kick o el número
+                            de chat. Con uno de los dos alcanza.
+                        </p>
+
+                        <div class="campos" style="margin-top: 14px;">
+                            <div class="campo">
+                                <label for="channel">Canal de Kick</label>
+                                <input id="channel" type="text"
+                                       placeholder="tucanal" autocomplete="off">
+                            </div>
+                            <div class="campo">
+                                <label for="chatroom_id">Número de chat (opcional)</label>
+                                <input id="chatroom_id" type="number" min="0"
+                                       placeholder="Se busca solo si falta">
+                            </div>
+                            <div class="campo ancho">
+                                <label for="usuarios">Usuarios permitidos</label>
+                                <textarea id="usuarios"
+                                          placeholder="usuario1, moderador1, moderador2"></textarea>
+                                <span class="ayuda">
+                                    Separalos con comas. Solo estos usuarios
+                                    pueden cambiar el contador desde el chat.
+                                </span>
+                            </div>
+                            <div class="campo">
+                                <label for="max_cambio">Máximo por comando</label>
+                                <input id="max_cambio" type="number" min="1"
+                                       value="100000">
+                            </div>
+                            <div class="campo">
+                                <label for="api_token">Nuevo token de API</label>
+                                <input id="api_token" type="password"
+                                       autocomplete="new-password"
+                                       placeholder="Dejar vacío para no cambiar">
+                                <label class="check" style="margin-top: 2px;">
+                                    <input id="quitar_api_token" type="checkbox">
+                                    Quitar el token actual
+                                </label>
+                            </div>
+                        </div>
+
+                        <div class="fila-check" style="margin-top: 14px;">
+                            <label class="check">
+                                <input id="permitir_negativos" type="checkbox">
+                                Permitir contador negativo
+                            </label>
+                            <label class="check">
+                                <input id="mostrar_perfil" type="checkbox">
+                                Mostrar el perfil en el overlay
+                            </label>
+                        </div>
+
+                        <p class="ayuda" style="margin-top: 12px;">
+                            Si dejás el canal y el número de chat vacíos, el
+                            contador funciona pero no escucha comandos.
+                        </p>
+                    </section>
+
+                    <section class="panel paso" data-paso="2">
+                        <h2>2. Estilo del overlay</h2>
+                        <p class="ayuda">
+                            Los cambios se ven al instante en la vista previa.
+                            Se guardan al presionar «Guardar cambios».
+                        </p>
+
+                        <div class="campos" style="margin-top: 14px;">
+                            <div class="campo">
+                                <label for="color">Color del número</label>
+                                <div class="campo-color">
+                                    <input id="color" type="text" value="#ffffff">
+                                    <input id="color-picker" type="color" value="#ffffff"
+                                           aria-label="Elegir color del número">
+                                </div>
+                            </div>
+                            <div class="campo">
+                                <label for="contorno">Color del contorno</label>
+                                <div class="campo-color">
+                                    <input id="contorno" type="text" value="#000000">
+                                    <input id="contorno-picker" type="color" value="#000000"
+                                           aria-label="Elegir color del contorno">
+                                </div>
+                            </div>
+                            <div class="campo">
+                                <label for="fondo">Color de fondo</label>
+                                <div class="campo-color">
+                                    <input id="fondo" type="text" value="transparent">
+                                    <input id="fondo-picker" type="color" value="#000000"
+                                           aria-label="Elegir color de fondo">
+                                </div>
+                                <label class="check" style="margin-top: 2px;">
+                                    <input id="fondo-transparente" type="checkbox" checked>
+                                    Fondo transparente
+                                </label>
+                            </div>
+                            <div class="campo">
+                                <label for="font_family">Tipo de letra</label>
+                                <input id="font_family" type="text" value="Arial Black"
+                                       list="fuentes">
+                                <datalist id="fuentes">
+                                    <option value="Arial Black"></option>
+                                    <option value="Arial"></option>
+                                    <option value="Impact"></option>
+                                    <option value="Verdana"></option>
+                                    <option value="Tahoma"></option>
+                                    <option value="Trebuchet MS"></option>
+                                </datalist>
+                            </div>
+                            <div class="campo ancho">
+                                <label for="font_size">Tamaño del número</label>
+                                <input id="font_size_range" type="range" min="8"
+                                       max="400" step="1" value="120">
+                                <input id="font_size" type="number" min="8"
+                                       max="1000" value="120">
+                            </div>
+                            <div class="campo">
+                                <label for="prefijo">Texto antes del número</label>
+                                <input id="prefijo" type="text" maxlength="50"
+                                       placeholder="Ej: Puntos: ">
+                            </div>
+                            <div class="campo">
+                                <label for="sufijo">Texto después del número</label>
+                                <input id="sufijo" type="text" maxlength="50"
+                                       placeholder="Ej: pts">
+                            </div>
+                            <div class="campo">
+                                <label for="horizontal">Posición horizontal</label>
+                                <select id="horizontal">
+                                    <option value="left">Izquierda</option>
+                                    <option value="center">Centro</option>
+                                    <option value="right">Derecha</option>
+                                </select>
+                            </div>
+                            <div class="campo">
+                                <label for="vertical">Posición vertical</label>
+                                <select id="vertical">
+                                    <option value="top">Arriba</option>
+                                    <option value="middle">Medio</option>
+                                    <option value="bottom">Abajo</option>
+                                </select>
+                            </div>
+                        </div>
+
+                        <div class="fila-check" style="margin-top: 14px;">
+                            <label class="check">
+                                <input id="separador_miles" type="checkbox" checked>
+                                Separar miles (1.000)
+                            </label>
+                            <label class="check">
+                                <input id="animacion" type="checkbox" checked>
+                                Animación al cambiar
+                            </label>
+                        </div>
+                    </section>
+
+                    <section class="panel paso" data-paso="3">
+                        <h2>3. Atajos, OBS y copias de seguridad</h2>
+
+                        <h3>Atajos globales</h3>
+                        <p class="ayuda">
+                            Funcionan aunque la ventana no esté enfocada.
+                            Escribí combinaciones como
+                            <code>&lt;ctrl&gt;+&lt;alt&gt;+up</code> o
+                            <code>&lt;ctrl&gt;+&lt;alt&gt;+F8</code>.
+                        </p>
+                        <div class="fila-check" style="margin-top: 12px;">
+                            <label class="check">
+                                <input id="hotkeys_activo" type="checkbox">
+                                Activar atajos globales
+                            </label>
+                        </div>
+                        <div class="campos" style="margin-top: 12px;">
+                            <div class="campo">
+                                <label for="hotkey_sumar">Sumar</label>
+                                <input id="hotkey_sumar" type="text"
+                                       value="&lt;ctrl&gt;+&lt;alt&gt;+up">
+                            </div>
+                            <div class="campo">
+                                <label for="hotkey_restar">Restar</label>
+                                <input id="hotkey_restar" type="text"
+                                       value="&lt;ctrl&gt;+&lt;alt&gt;+down">
+                            </div>
+                            <div class="campo">
+                                <label for="hotkey_reset">Reiniciar</label>
+                                <input id="hotkey_reset" type="text"
+                                       value="&lt;ctrl&gt;+&lt;alt&gt;+0">
+                            </div>
+                            <div class="campo">
+                                <label for="hotkey_cantidad">Cantidad por atajo</label>
+                                <input id="hotkey_cantidad" type="number" min="1"
+                                       value="1">
+                            </div>
+                        </div>
+
+                        <h3>Integración con OBS</h3>
+                        <p class="ayuda">
+                            Si OBS tiene WebSocket habilitado, el programa puede
+                            crear o actualizar solo la fuente Navegador.
+                        </p>
+                        <div class="fila-check" style="margin-top: 12px;">
+                            <label class="check">
+                                <input id="obs_activo" type="checkbox">
+                                Crear o actualizar la fuente al iniciar
+                            </label>
+                        </div>
+                        <div class="campos" style="margin-top: 12px;">
+                            <div class="campo">
+                                <label for="obs_host">Servidor</label>
+                                <input id="obs_host" type="text"
+                                       value="127.0.0.1">
+                            </div>
+                            <div class="campo">
+                                <label for="obs_puerto">Puerto WebSocket</label>
+                                <input id="obs_puerto" type="number" min="1"
+                                       max="65535" value="4455">
+                            </div>
+                            <div class="campo">
+                                <label for="obs_password">Contraseña de OBS</label>
+                                <input id="obs_password" type="password"
+                                       autocomplete="new-password"
+                                       placeholder="Dejar vacío para no cambiar">
+                                <label class="check" style="margin-top: 2px;">
+                                    <input id="obs_quitar_password" type="checkbox">
+                                    Quitar la contraseña guardada
+                                </label>
+                            </div>
+                            <div class="campo">
+                                <label for="obs_escena">Escena (opcional)</label>
+                                <input id="obs_escena" type="text"
+                                       list="escenas-obs"
+                                       placeholder="Escena actual">
+                                <datalist id="escenas-obs"></datalist>
+                            </div>
+                            <div class="campo">
+                                <label for="obs_fuente">Nombre de la fuente</label>
+                                <input id="obs_fuente" type="text"
+                                       value="Contador Kick">
+                            </div>
+                            <div class="campo">
+                                <label for="obs_ancho">Ancho</label>
+                                <input id="obs_ancho" type="number" min="16"
+                                       max="7680" value="1920">
+                            </div>
+                            <div class="campo">
+                                <label for="obs_alto">Alto</label>
+                                <input id="obs_alto" type="number" min="16"
+                                       max="4320" value="1080">
+                            </div>
+                        </div>
+                        <div class="acciones">
+                            <button type="button" id="probar-obs" class="secundario">
+                                Probar conexión
+                            </button>
+                            <button type="button" id="aplicar-obs" class="secundario">
+                                Aplicar ahora
+                            </button>
+                        </div>
+                        <p id="obs-detalle" class="ayuda" style="margin-top: 8px;"></p>
+
+                        <h3>Copias de seguridad</h3>
+                        <p class="ayuda">
+                            Las copias incluyen los perfiles y la configuración.
+                            Se guardan en la carpeta <code>copias</code>.
+                        </p>
+                        <div class="campos" style="margin-top: 12px;">
+                            <div class="campo">
+                                <label for="copias_maximo">Copias a conservar</label>
+                                <input id="copias_maximo" type="number" min="1"
+                                       max="200" value="20">
+                            </div>
+                        </div>
+                        <div class="acciones">
+                            <button type="button" id="crear-copia" class="secundario">
+                                Crear copia ahora
+                            </button>
+                            <button type="button" id="exportar" class="secundario">
+                                Exportar
+                            </button>
+                            <button type="button" id="importar-boton" class="secundario">
+                                Importar
+                            </button>
+                            <input id="importar-archivo" type="file"
+                                   accept="application/json,.json" class="oculto">
+                        </div>
+                        <div id="lista-copias" class="lista-copias"></div>
+                    </section>
+
+                    <div class="acciones">
+                        <button type="submit" id="guardar">Guardar cambios</button>
+                        <button type="button" id="descartar" class="secundario">
+                            Descartar cambios
+                        </button>
+                    </div>
+                </form>
+            </div>
+
+            <aside>
+                <section class="panel preview-panel">
+                    <h2>Vista previa</h2>
+                    <div class="preview-marco">
+                        <iframe id="preview" src="/overlay"
+                                title="Vista previa del overlay"></iframe>
+                    </div>
+                    <p class="ayuda">
+                        La vista previa usa el valor real del contador. El fondo
+                        a cuadros representa la transparencia.
+                    </p>
+                </section>
+
+                <section class="panel">
+                    <h2>Estado</h2>
+                    <div class="estado-lista">
+                        <div class="estado-item">
+                            <span id="punto-chat" class="punto"></span>
+                            <span id="estado-chat">Comprobando chat...</span>
+                        </div>
+                        <div class="estado-item">
+                            <span id="punto-hotkeys" class="punto"></span>
+                            <span id="estado-hotkeys">Comprobando atajos...</span>
+                        </div>
+                        <div class="estado-item">
+                            <span id="punto-obs" class="punto"></span>
+                            <span id="estado-obs">Comprobando OBS...</span>
+                        </div>
+                    </div>
+                </section>
+            </aside>
+        </main>
+
+        <div id="mensaje" class="mensaje"></div>
+    </div>
+
+    <script>
+        const $ = (id) => document.getElementById(id);
+        const PASOS = 3;
+        const NOMBRES_PASOS = [
+            'Canal y permisos',
+            'Estilo del overlay',
+            'Atajos, OBS y copias'
+        ];
+
+        let token = sessionStorage.getItem('contador_kick_token') || '';
+        let configActual = null;
+        let asistente = new URLSearchParams(location.search).get('asistente') === '1';
+        let pasoActual = 1;
+        let obsPasswordGuardada = false;
+        let temporizadorEstado = null;
+
+        // -------------------------------------------------
+        // Utilidades
+        // -------------------------------------------------
+        function mostrarMensaje(texto, tipo) {
+            const mensaje = $('mensaje');
+            mensaje.textContent = texto || '';
+            mensaje.className = 'mensaje' + (tipo ? ' ' + tipo : '');
+        }
+
+        function cabeceras() {
+            const resultado = { 'Content-Type': 'application/json' };
+            if (token) {
+                resultado['X-API-Token'] = token;
+            }
+            return resultado;
+        }
+
+        async function pedir(metodo, url, datos) {
+            const opciones = { method: metodo, headers: cabeceras() };
+            if (datos !== undefined) {
+                opciones.body = JSON.stringify(datos);
+            }
+
+            const respuesta = await fetch(url, opciones);
+            const texto = await respuesta.text();
+            let cuerpo = {};
+            try {
+                cuerpo = texto ? JSON.parse(texto) : {};
+            } catch (error) {
+                cuerpo = { error: texto };
+            }
+
+            if (!respuesta.ok) {
+                const error = new Error(
+                    cuerpo.error || ('Error HTTP ' + respuesta.status)
+                );
+                error.status = respuesta.status;
+                throw error;
+            }
+            return cuerpo;
+        }
+
+        function numero(valor, defecto) {
+            const numero = Number(valor);
+            return Number.isFinite(numero) ? numero : defecto;
+        }
+
+        function texto(valor) {
+            return String(valor === undefined || valor === null ? '' : valor);
+        }
+
+        // -------------------------------------------------
+        // Carga de configuración
+        // -------------------------------------------------
+        async function cargarConfig() {
+            mostrarMensaje('Cargando configuración...');
+            try {
+                const config = await pedir('GET', '/api/config');
+                configActual = config;
+                llenarFormulario(config);
+                $('panel-token').classList.add('oculto');
+                $('contenido').classList.remove('oculto');
+
+                if (!asistente && config.asistente_completado === false) {
+                    asistente = true;
+                }
+                aplicarModoAsistente();
+                actualizarVistaPrevia();
+                actualizarEstado(config);
+                iniciarPollEstado();
+                mostrarMensaje('');
+                cargarCopias();
+            } catch (error) {
+                detenerPollEstado();
+                if (error.status === 401) {
+                    $('contenido').classList.add('oculto');
+                    $('panel-token').classList.remove('oculto');
+                    $('token').focus();
+                    mostrarMensaje('Ingresá el token de API para continuar.', true);
+                } else {
+                    mostrarMensaje(error.message, true);
+                }
+            }
+        }
+
+        function llenarFormulario(config) {
+            const overlay = config.overlay || {};
+            const hotkeys = config.hotkeys || {};
+            const obs = config.obs || {};
+            const copias = config.copias || {};
+
+            $('channel').value = texto(config.channel);
+            $('chatroom_id').value = config.chatroom_id || '';
+            $('usuarios').value = (config.usuarios_permitidos || []).join(', ');
+            $('max_cambio').value = config.max_cambio || 100000;
+            $('permitir_negativos').checked = !!config.permitir_negativos;
+            $('mostrar_perfil').checked = !!config.mostrar_perfil;
+            $('api_token').value = '';
+            $('quitar_api_token').checked = false;
+
+            $('color').value = overlay.color || '#ffffff';
+            $('contorno').value = overlay.contorno || '#000000';
+            const fondo = overlay.fondo || 'transparent';
+            $('fondo').value = fondo;
+            $('fondo-transparente').checked =
+                fondo.trim().toLowerCase() === 'transparent';
+            $('font_size').value = overlay.font_size || 120;
+            $('font_size_range').value = overlay.font_size || 120;
+            $('font_family').value = overlay.font_family || 'Arial Black';
+            $('prefijo').value = overlay.prefijo || '';
+            $('sufijo').value = overlay.sufijo || '';
+            $('separador_miles').checked = overlay.separador_miles !== false;
+            $('animacion').checked = overlay.animacion !== false;
+            $('horizontal').value = overlay.horizontal || 'left';
+            $('vertical').value = overlay.vertical || 'top';
+            sincronizarColores();
+
+            $('hotkeys_activo').checked = !!hotkeys.activo;
+            $('hotkey_sumar').value = hotkeys.sumar || '';
+            $('hotkey_restar').value = hotkeys.restar || '';
+            $('hotkey_reset').value = hotkeys.reset || '';
+            $('hotkey_cantidad').value = hotkeys.cantidad || 1;
+
+            $('obs_activo').checked = !!obs.activo;
+            $('obs_host').value = obs.host || '127.0.0.1';
+            $('obs_puerto').value = obs.puerto || 4455;
+            $('obs_escena').value = obs.escena || '';
+            $('obs_fuente').value = obs.fuente || 'Contador Kick';
+            $('obs_ancho').value = obs.ancho || 1920;
+            $('obs_alto').value = obs.alto || 1080;
+            obsPasswordGuardada = !!obs.password_configurada;
+            $('obs_password').value = '';
+            $('obs_quitar_password').checked = false;
+            $('obs_password').placeholder = obsPasswordGuardada
+                ? '•••••• (guardada)'
+                : 'Dejar vacío para no cambiar';
+
+            $('copias_maximo').value = copias.maximo || 20;
+
+            if (config.chat_activo) {
+                $('estado-chat').textContent = 'Chat activo: se escuchan comandos.';
+                $('punto-chat').className = 'punto ok';
+            } else {
+                $('estado-chat').textContent =
+                    'Chat desactivado: falta el canal o el número de chat.';
+                $('punto-chat').className = 'punto aviso';
+            }
+        }
+
+        function leerFormulario() {
+            const usuarios = $('usuarios').value
+                .split(/[\n,]+/)
+                .map((usuario) => usuario.trim())
+                .filter((usuario) => usuario.length > 0);
+
+            const overlay = {
+                color: $('color').value.trim() || '#ffffff',
+                contorno: $('contorno').value.trim() || '#000000',
+                fondo: $('fondo').value.trim() || 'transparent',
+                font_size: numero($('font_size').value, 120),
+                font_family: $('font_family').value.trim() || 'Arial Black',
+                prefijo: $('prefijo').value,
+                sufijo: $('sufijo').value,
+                separador_miles: $('separador_miles').checked,
+                animacion: $('animacion').checked,
+                horizontal: $('horizontal').value,
+                vertical: $('vertical').value
+            };
+
+            const hotkeys = {
+                activo: $('hotkeys_activo').checked,
+                sumar: $('hotkey_sumar').value.trim(),
+                restar: $('hotkey_restar').value.trim(),
+                reset: $('hotkey_reset').value.trim(),
+                cantidad: numero($('hotkey_cantidad').value, 1)
+            };
+
+            const obs = {
+                activo: $('obs_activo').checked,
+                host: $('obs_host').value.trim() || '127.0.0.1',
+                puerto: numero($('obs_puerto').value, 4455),
+                password: $('obs_password').value,
+                quitar_password: $('obs_quitar_password').checked,
+                escena: $('obs_escena').value.trim(),
+                fuente: $('obs_fuente').value.trim() || 'Contador Kick',
+                ancho: numero($('obs_ancho').value, 1920),
+                alto: numero($('obs_alto').value, 1080)
+            };
+
+            return {
+                channel: $('channel').value.trim(),
+                chatroom_id: $('chatroom_id').value
+                    ? numero($('chatroom_id').value, 0)
+                    : '',
+                usuarios_permitidos: usuarios,
+                max_cambio: numero($('max_cambio').value, 100000),
+                permitir_negativos: $('permitir_negativos').checked,
+                mostrar_perfil: $('mostrar_perfil').checked,
+                api_token: $('api_token').value,
+                quitar_api_token: $('quitar_api_token').checked,
+                asistente_completado: asistente
+                    ? true
+                    : (configActual ? configActual.asistente_completado : true),
+                overlay: overlay,
+                hotkeys: hotkeys,
+                obs: obs,
+                copias: {
+                    maximo: numero($('copias_maximo').value, 20)
+                }
+            };
+        }
+
+        // -------------------------------------------------
+        // Vista previa
+        // -------------------------------------------------
+        function leerOverlayFormulario() {
+            return {
+                color: $('color').value.trim() || '#ffffff',
+                contorno: $('contorno').value.trim() || '#000000',
+                fondo: $('fondo').value.trim() || 'transparent',
+                font_size: numero($('font_size').value, 120),
+                font_family: $('font_family').value.trim() || 'Arial Black',
+                prefijo: $('prefijo').value,
+                sufijo: $('sufijo').value,
+                separador_miles: $('separador_miles').checked,
+                animacion: $('animacion').checked,
+                horizontal: $('horizontal').value,
+                vertical: $('vertical').value,
+                mostrar_perfil: $('mostrar_perfil').checked
+            };
+        }
+
+        function actualizarVistaPrevia() {
+            const marco = $('preview');
+            if (!marco || !marco.contentWindow) {
+                return;
+            }
+            try {
+                if (typeof marco.contentWindow.aplicarVistaPrevia === 'function') {
+                    marco.contentWindow.aplicarVistaPrevia(
+                        leerOverlayFormulario()
+                    );
+                }
+            } catch (error) {
+                // La vista previa todavía no terminó de cargar.
+            }
+        }
+
+        function sincronizarColores() {
+            const pares = [
+                ['color', 'color-picker'],
+                ['contorno', 'contorno-picker'],
+                ['fondo', 'fondo-picker']
+            ];
+            for (const [textoId, pickerId] of pares) {
+                const valor = $(textoId).value.trim();
+                if (/^#[0-9a-fA-F]{6}$/.test(valor)) {
+                    $(pickerId).value = valor;
+                    $(pickerId).disabled = false;
+                } else {
+                    $(pickerId).disabled = valor.toLowerCase() === 'transparent';
+                }
+            }
+            $('fondo-picker').disabled = $('fondo-transparente').checked;
+        }
+
+        // -------------------------------------------------
+        // Modo asistente
+        // -------------------------------------------------
+        function aplicarModoAsistente() {
+            document.body.classList.toggle('asistente', asistente);
+            $('barra-asistente').classList.toggle('oculto', !asistente);
+            $('titulo').textContent = asistente
+                ? 'Asistente de configuración'
+                : 'Configuración';
+            if (asistente) {
+                mostrarPaso(pasoActual);
+            }
+        }
+
+        function mostrarPaso(paso) {
+            pasoActual = Math.max(1, Math.min(PASOS, paso));
+            document.querySelectorAll('.paso').forEach((seccion) => {
+                seccion.classList.toggle(
+                    'activo',
+                    Number(seccion.dataset.paso) === pasoActual
+                );
+            });
+            document.querySelectorAll('.paso-numero').forEach((indicador) => {
+                indicador.classList.toggle(
+                    'activo',
+                    Number(indicador.dataset.indicador) === pasoActual
+                );
+            });
+            $('asistente-titulo').textContent =
+                'Paso ' + pasoActual + ' de ' + PASOS + ': ' +
+                NOMBRES_PASOS[pasoActual - 1];
+            $('asistente-ayuda').textContent = pasoActual === 1
+                ? 'Con el canal alcanza. También podés completar usuarios y token.'
+                : pasoActual === 2
+                    ? 'Elegí colores, tamaño y posición. La vista previa se actualiza sola.'
+                    : 'Los atajos y OBS son opcionales. Al finalizar se guarda todo.';
+            $('paso-atras').classList.toggle('oculto', pasoActual === 1);
+            $('paso-siguiente').classList.toggle('oculto', pasoActual === PASOS);
+            $('paso-finalizar').classList.toggle('oculto', pasoActual !== PASOS);
+        }
+
+        function finalizarAsistente() {
+            asistente = false;
+            pasoActual = 1;
+            history.replaceState(null, '', '/configuracion');
+            aplicarModoAsistente();
+            mostrarMensaje('Configuración completada. ¡Listo!', 'ok');
+        }
+
+        // -------------------------------------------------
+        // Guardar
+        // -------------------------------------------------
+        async function guardar(evento) {
+            evento.preventDefault();
+            const boton = $('guardar');
+            const textoOriginal = boton.textContent;
+            boton.disabled = true;
+            boton.textContent = 'Guardando...';
+            mostrarMensaje('Guardando configuración...');
+
+            try {
+                const respuesta = await pedir(
+                    'POST', '/api/config', leerFormulario()
+                );
+
+                const nuevoToken = $('api_token').value.trim();
+                if (nuevoToken) {
+                    token = nuevoToken;
+                    sessionStorage.setItem('contador_kick_token', token);
+                    $('api_token').value = '';
+                }
+                if ($('quitar_api_token').checked) {
+                    token = '';
+                    sessionStorage.removeItem('contador_kick_token');
+                    $('quitar_api_token').checked = false;
+                }
+
+                configActual = respuesta.config;
+                llenarFormulario(respuesta.config);
+                actualizarVistaPrevia();
+                actualizarEstado(respuesta.config);
+                iniciarPollEstado();
+                cargarCopias();
+
+                if (respuesta.aviso) {
+                    mostrarMensaje(
+                        'Guardado con aviso: ' + respuesta.aviso, 'error'
+                    );
+                } else if (respuesta.requiere_reinicio) {
+                    mostrarMensaje(
+                        'Guardado. Reiniciá el programa para aplicar el ' +
+                        'servidor o el puerto.', 'error'
+                    );
+                } else {
+                    mostrarMensaje('Cambios guardados.', 'ok');
+                }
+
+                if (asistente) {
+                    finalizarAsistente();
+                }
+            } catch (error) {
+                if (error.status === 401) {
+                    $('contenido').classList.add('oculto');
+                    $('panel-token').classList.remove('oculto');
+                }
+                mostrarMensaje(error.message, true);
+            } finally {
+                boton.disabled = false;
+                boton.textContent = textoOriginal;
+            }
+        }
+
+        // -------------------------------------------------
+        // Estado
+        // -------------------------------------------------
+        function actualizarEstado(config) {
+            const hotkeys = (config && config.hotkeys_estado) || {};
+            const obs = (config && config.obs_estado) || {};
+
+            if (config && config.chat_activo !== undefined) {
+                $('estado-chat').textContent = config.chat_activo
+                    ? 'Chat activo: se escuchan comandos.'
+                    : 'Chat desactivado: falta el canal o el número de chat.';
+                $('punto-chat').className =
+                    'punto ' + (config.chat_activo ? 'ok' : 'aviso');
+            }
+
+            $('estado-hotkeys').textContent =
+                hotkeys.mensaje ||
+                (hotkeys.activo ? 'Atajos activos.' : 'Atajos desactivados.');
+            $('punto-hotkeys').className =
+                'punto ' + (hotkeys.activo ? 'ok' : 'aviso');
+
+            $('estado-obs').textContent =
+                obs.mensaje || (obs.activo ? 'OBS activo.' : 'OBS desactivado.');
+            $('punto-obs').className =
+                'punto ' + (obs.conectado ? 'ok' : (obs.activo ? 'aviso' : ''));
+        }
+
+        async function consultarEstado() {
+            try {
+                const estado = await pedir('GET', '/api/estado');
+                actualizarEstado(estado);
+            } catch (error) {
+                if (error.status === 401) {
+                    detenerPollEstado();
+                }
+            }
+        }
+
+        function iniciarPollEstado() {
+            detenerPollEstado();
+            temporizadorEstado = setInterval(consultarEstado, 5000);
+        }
+
+        function detenerPollEstado() {
+            if (temporizadorEstado !== null) {
+                clearInterval(temporizadorEstado);
+                temporizadorEstado = null;
+            }
+        }
+
+        // -------------------------------------------------
+        // OBS
+        // -------------------------------------------------
+        function leerOBSFormulario() {
+            return {
+                activo: $('obs_activo').checked,
+                host: $('obs_host').value.trim() || '127.0.0.1',
+                puerto: numero($('obs_puerto').value, 4455),
+                password: $('obs_password').value,
+                quitar_password: $('obs_quitar_password').checked,
+                escena: $('obs_escena').value.trim(),
+                fuente: $('obs_fuente').value.trim() || 'Contador Kick',
+                ancho: numero($('obs_ancho').value, 1920),
+                alto: numero($('obs_alto').value, 1080)
+            };
+        }
+
+        async function probarOBS() {
+            const boton = $('probar-obs');
+            boton.disabled = true;
+            $('obs-detalle').textContent = 'Conectando con OBS...';
+            try {
+                const respuesta = await pedir(
+                    'POST', '/api/obs/probar', { obs: leerOBSFormulario() }
+                );
+                const detalle = respuesta.detalle || {};
+                $('obs-detalle').textContent =
+                    'Conectado. Versión ' + (detalle.version || '?') +
+                    '. Escena actual: ' + (detalle.escena_actual || '(sin datos)') + '.';
+                const lista = $('escenas-obs');
+                lista.replaceChildren();
+                for (const escena of (detalle.escenas || [])) {
+                    const opcion = document.createElement('option');
+                    opcion.value = escena;
+                    lista.appendChild(opcion);
+                }
+                mostrarMensaje('Conexión con OBS correcta.', 'ok');
+            } catch (error) {
+                $('obs-detalle').textContent = error.message;
+                mostrarMensaje(error.message, true);
+            } finally {
+                boton.disabled = false;
+                consultarEstado();
+            }
+        }
+
+        async function aplicarOBS() {
+            const boton = $('aplicar-obs');
+            boton.disabled = true;
+            $('obs-detalle').textContent = 'Creando o actualizando la fuente...';
+            try {
+                const respuesta = await pedir(
+                    'POST', '/api/obs/aplicar', { obs: leerOBSFormulario() }
+                );
+                const detalle = respuesta.detalle || {};
+                $('obs-detalle').textContent =
+                    'Fuente «' + (detalle.fuente || '?') + '» lista en la ' +
+                    'escena «' + (detalle.escena || '?') + '».';
+                mostrarMensaje('Fuente aplicada en OBS.', 'ok');
+            } catch (error) {
+                $('obs-detalle').textContent = error.message;
+                mostrarMensaje(error.message, true);
+            } finally {
+                boton.disabled = false;
+                consultarEstado();
+            }
+        }
+
+        // -------------------------------------------------
+        // Copias de seguridad
+        // -------------------------------------------------
+        function formatearTamano(bytes) {
+            if (!bytes) return '0 B';
+            if (bytes < 1024) return bytes + ' B';
+            if (bytes < 1024 * 1024) {
+                return (bytes / 1024).toFixed(1) + ' KB';
+            }
+            return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+        }
+
+        async function cargarCopias() {
+            try {
+                const respuesta = await pedir('GET', '/api/copias');
+                renderCopias(respuesta.copias || []);
+            } catch (error) {
+                if (error.status !== 401) {
+                    mostrarMensaje(error.message, true);
+                }
+            }
+        }
+
+        function renderCopias(copias) {
+            const lista = $('lista-copias');
+            lista.replaceChildren();
+
+            if (!copias.length) {
+                const vacio = document.createElement('p');
+                vacio.className = 'ayuda';
+                vacio.textContent = 'Todavía no hay copias guardadas.';
+                lista.appendChild(vacio);
+                return;
+            }
+
+            for (const copia of copias) {
+                const fila = document.createElement('div');
+                fila.className = 'copia';
+
+                const datos = document.createElement('div');
+                datos.className = 'datos';
+                const nombre = document.createElement('span');
+                nombre.className = 'nombre-copia';
+                nombre.textContent = copia.nombre;
+                const meta = document.createElement('span');
+                meta.className = 'meta';
+                meta.textContent =
+                    (copia.fecha || 'sin fecha') + ' · ' +
+                    (copia.perfiles || 0) + ' perfiles · ' +
+                    formatearTamano(copia.tamano) +
+                    (copia.motivo ? ' · ' + copia.motivo : '');
+                datos.append(nombre, meta);
+
+                const boton = document.createElement('button');
+                boton.type = 'button';
+                boton.className = 'secundario';
+                boton.textContent = 'Restaurar';
+                boton.addEventListener('click', () => restaurarCopia(copia.nombre));
+
+                fila.append(datos, boton);
+                lista.appendChild(fila);
+            }
+        }
+
+        async function crearCopia() {
+            const boton = $('crear-copia');
+            boton.disabled = true;
+            try {
+                const respuesta = await pedir('POST', '/api/copias/crear', {});
+                renderCopias(respuesta.copias || []);
+                mostrarMensaje('Copia creada: ' + respuesta.nombre, 'ok');
+            } catch (error) {
+                mostrarMensaje(error.message, true);
+            } finally {
+                boton.disabled = false;
+            }
+        }
+
+        async function restaurarCopia(nombre) {
+            if (!confirm('¿Restaurar la copia "' + nombre + '"?\n' +
+                         'Se guardará una copia del estado actual antes.')) {
+                return;
+            }
+            try {
+                const respuesta = await pedir(
+                    'POST', '/api/copias/restaurar', { nombre }
+                );
+                mostrarMensaje(
+                    'Copia restaurada: ' + respuesta.resultado.activo + '.',
+                    'ok'
+                );
+                await cargarConfig();
+            } catch (error) {
+                mostrarMensaje(error.message, true);
+            }
+        }
+
+        async function exportar() {
+            try {
+                const respuesta = await fetch('/api/exportar', {
+                    headers: token ? { 'X-API-Token': token } : {}
+                });
+                if (!respuesta.ok) {
+                    let cuerpo = {};
+                    try { cuerpo = await respuesta.json(); } catch (e) {}
+                    throw new Error(cuerpo.error || 'No se pudo exportar.');
+                }
+                const blob = await respuesta.blob();
+                const enlace = document.createElement('a');
+                enlace.href = URL.createObjectURL(blob);
+                enlace.download = 'ContadorKick-respaldo.json';
+                document.body.appendChild(enlace);
+                enlace.click();
+                enlace.remove();
+                URL.revokeObjectURL(enlace.href);
+                mostrarMensaje('Respaldo exportado.', 'ok');
+            } catch (error) {
+                mostrarMensaje(error.message, true);
+            }
+        }
+
+        async function importarArchivo(archivo) {
+            if (!archivo) return;
+            try {
+                const contenido = await archivo.text();
+                let datos;
+                try {
+                    datos = JSON.parse(contenido);
+                } catch (error) {
+                    throw new Error('El archivo no es un JSON válido.');
+                }
+                const respuesta = await pedir('POST', '/api/importar', datos);
+                mostrarMensaje(
+                    'Importado: ' + respuesta.resultado.perfiles +
+                    ' perfiles (activo: ' + respuesta.resultado.activo + ').',
+                    'ok'
+                );
+                await cargarConfig();
+                await cargarCopias();
+            } catch (error) {
+                mostrarMensaje(error.message, true);
+            } finally {
+                $('importar-archivo').value = '';
+            }
+        }
+
+        // -------------------------------------------------
+        // Eventos
+        // -------------------------------------------------
+        $('form-token').addEventListener('submit', (evento) => {
+            evento.preventDefault();
+            token = $('token').value.trim();
+            if (token) {
+                sessionStorage.setItem('contador_kick_token', token);
+            } else {
+                sessionStorage.removeItem('contador_kick_token');
+            }
+            cargarConfig();
+        });
+
+        $('form-config').addEventListener('submit', guardar);
+        $('descartar').addEventListener('click', cargarConfig);
+        $('probar-obs').addEventListener('click', probarOBS);
+        $('aplicar-obs').addEventListener('click', aplicarOBS);
+        $('crear-copia').addEventListener('click', crearCopia);
+        $('exportar').addEventListener('click', exportar);
+        $('importar-boton').addEventListener('click', () => {
+            $('importar-archivo').click();
+        });
+        $('importar-archivo').addEventListener('change', (evento) => {
+            importarArchivo(evento.target.files[0]);
+        });
+
+        $('paso-atras').addEventListener('click', () => mostrarPaso(pasoActual - 1));
+        $('paso-siguiente').addEventListener('click', () => mostrarPaso(pasoActual + 1));
+        $('paso-finalizar').addEventListener('click', () => {
+            $('form-config').requestSubmit();
+        });
+
+        $('preview').addEventListener('load', actualizarVistaPrevia);
+
+        // Colores sincronizados
+        for (const [textoId, pickerId] of [
+            ['color', 'color-picker'],
+            ['contorno', 'contorno-picker'],
+            ['fondo', 'fondo-picker']
+        ]) {
+            $(pickerId).addEventListener('input', () => {
+                $(textoId).value = $(pickerId).value;
+                $('fondo-transparente').checked = false;
+                actualizarVistaPrevia();
+            });
+            $(textoId).addEventListener('input', () => {
+                sincronizarColores();
+                actualizarVistaPrevia();
+            });
+        }
+
+        $('fondo-transparente').addEventListener('change', () => {
+            if ($('fondo-transparente').checked) {
+                $('fondo').value = 'transparent';
+            } else if ($('fondo').value.trim().toLowerCase() === 'transparent') {
+                $('fondo').value = $('fondo-picker').value || '#000000';
+            }
+            sincronizarColores();
+            actualizarVistaPrevia();
+        });
+
+        $('font_size_range').addEventListener('input', () => {
+            $('font_size').value = $('font_size_range').value;
+            actualizarVistaPrevia();
+        });
+        $('font_size').addEventListener('input', () => {
+            const valor = numero($('font_size').value, 120);
+            $('font_size_range').value = Math.min(400, Math.max(8, valor));
+            actualizarVistaPrevia();
+        });
+
+        const camposOverlay = [
+            'color', 'contorno', 'fondo', 'font_size', 'font_family',
+            'prefijo', 'sufijo', 'separador_miles', 'animacion',
+            'horizontal', 'vertical', 'mostrar_perfil'
+        ];
+        for (const id of camposOverlay) {
+            $(id).addEventListener('input', actualizarVistaPrevia);
+            $(id).addEventListener('change', actualizarVistaPrevia);
+        }
+
+        // Inicio
+        sincronizarColores();
+        cargarConfig();
+    </script>
+</body>
+</html>

@@ -100,6 +100,7 @@ if [[ "$INSTALAR_DEPENDENCIAS" -eq 1 ]]; then
         PAQUETES=(
             python3-venv
             python3-gi
+            python3-tk
             gir1.2-gtk-3.0
             gir1.2-ayatanaappindicator3-0.1
             libayatana-appindicator3-1
@@ -128,7 +129,7 @@ if [[ "$INSTALAR_DEPENDENCIAS" -eq 1 ]]; then
         fi
     else
         aviso "No se detectó apt-get. Se omite la instalación de paquetes del sistema."
-        aviso "Si la bandeja no funciona, instalá: python3-venv python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 libayatana-appindicator3-1 xfce4-indicator-plugin"
+        aviso "Si la bandeja no funciona, instalá: python3-venv python3-gi python3-tk gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1 libayatana-appindicator3-1 xfce4-indicator-plugin"
     fi
 else
     mensaje "Instalación de dependencias del sistema omitida (--sin-dependencias)."
@@ -210,10 +211,13 @@ Para ejecutarlo:
 El overlay queda disponible en:
   http://127.0.0.1:5000
   http://127.0.0.1:5000/perfiles
+  http://127.0.0.1:5000/configuracion
 
 Notas:
-  - Editá dist/config.json para cambiar el canal, los usuarios o los estilos.
-  - contador.txt, perfiles.json y contador.log se crean junto al ejecutable.
+  - Editá dist/config.json o usá la página de configuración para cambiar el
+    canal, los usuarios, los atajos y los estilos.
+  - contador.txt, perfiles.json, contador.log y la carpeta copias/ se crean
+    junto al ejecutable.
   - Si el icono de la bandeja no aparece, agregá el plugin "Indicator"
     (xfce4-indicator-plugin) al panel de XFCE.
 

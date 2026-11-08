@@ -8,9 +8,13 @@ error_config.txt
 error_servidor.txt
 perfiles.json
 perfiles.json.bak
+copias/
 
 # Salida de PyInstaller y entorno de compilación
 build/
 dist/
 .build-linux/
 .venv-build/
+
+# Configuración local de herramientas
+.opencode/

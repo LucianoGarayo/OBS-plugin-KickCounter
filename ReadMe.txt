@@ -4,6 +4,15 @@ Contador en vivo para OBS controlado desde el chat de Kick. El programa escucha 
 
 Incluye **perfiles de juego**: podés tener un contador distinto para cada juego y cambiar entre ellos en caliente, sin cerrar la aplicación ni tocar OBS.
 
+También incluye:
+
+- Página de configuración con **vista previa del overlay** en el navegador.
+- **Atajos de teclado globales** para sumar, restar y reiniciar.
+- **Integración con OBS WebSocket** para crear o actualizar la fuente Navegador.
+- **Copias de seguridad automáticas**, exportación e importación.
+- **Asistente de configuración** la primera vez.
+- Ventana de escritorio en Linux (GTK) y en Windows/macOS (Tkinter).
+
 Para una guía simple, paso a paso, mirá el [Manual de usuario](Manual%20de%20usuario.md).
 
 ---
@@ -25,7 +34,9 @@ python app.py
 
 En Linux también podés usar `./iniciar.sh`.
 
-En Linux, la ventana de escritorio necesita GTK3 y PyGObject (en Linux Mint suelen venir instalados; si no, mirá **Ventana de escritorio** más abajo).
+En Linux, la ventana de escritorio necesita GTK3 y PyGObject (en Linux Mint suelen venir instalados; si no, mirá **Ventana de escritorio** más abajo). En Windows y macOS se usa Tkinter, que viene incluido con Python.
+
+Los atajos globales usan `python-xlib` en Linux y `pynput` en Windows/macOS; `pip install -r requirements.txt` instala el que corresponde. Si no están disponibles, el resto del programa funciona igual.
 
 El programa queda en segundo plano con un icono en la bandeja del sistema (verde y negro). Desde ahí podés:
 
@@ -33,17 +44,20 @@ El programa queda en segundo plano con un icono en la bandeja del sistema (verde
 - Ver el perfil activo.
 - Cambiar de perfil con el submenú **Cambiar perfil**.
 - Abrir **Administrar perfiles** en el navegador.
+- Abrir **Configuración** y el **Asistente de configuración**.
+- **Crear copia de seguridad**.
 - Abrir el overlay, reiniciar el contador actual o salir.
 
 ---
 
-## Ventana de escritorio (Linux)
+## Ventana de escritorio (Linux, Windows y macOS)
 
-En Linux, además de la bandeja, el programa abre una ventana compacta pensada para dejar en una esquina de la pantalla. Incluye:
+El programa abre una ventana compacta pensada para dejar en una esquina de la pantalla. En Linux usa GTK y en Windows/macOS usa Tkinter; si una interfaz no está disponible, prueba la otra. Incluye:
 
 - El valor actual del contador.
 - Un menú desplegable con los perfiles de juego y un botón **+** para crear uno nuevo (se crea y se activa al instante).
 - Un campo para escribir la cantidad y los botones **−** y **+** para restar o sumar esa cantidad al perfil activo.
+- Botones **Ajustes**, **Overlay** y **Asistente** para abrir esas páginas en el navegador.
 
 La ventana se coloca automáticamente en la esquina inferior derecha y queda siempre visible sobre otras ventanas. Se puede arrastrar a otra esquina si preferís.
 
@@ -55,17 +69,15 @@ Al cerrar la ventana con la **X** aparece una pregunta:
 
 Si preferís trabajar solo con la bandeja, cerrá la ventana eligiendo **Cerrar solo la ventana**. La ventana se puede volver a abrir desde el icono de la bandeja en cualquier momento.
 
-En Windows la ventana no está disponible y se mantiene únicamente el icono de la bandeja.
-
 ### Requisitos de GTK en Linux
 
 La ventana usa GTK3 a través de PyGObject. En Linux Mint / Debian / Ubuntu:
 
 ```bash
-sudo apt install python3-gi gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
+sudo apt install python3-gi python3-tk gir1.2-gtk-3.0 gir1.2-ayatanaappindicator3-0.1
 ```
 
-Si GTK no está instalado, el programa sigue funcionando solo con la bandeja del sistema.
+`python3-tk` es opcional: se usa como respaldo si GTK no está disponible. Si ninguna interfaz está instalada, el programa sigue funcionando solo con la bandeja del sistema.
 
 ---
 
@@ -85,7 +97,11 @@ El archivo `config.json` debe estar junto a `app.py` (o junto al `.exe`). Se pue
     "max_cambio": 100000,
     "perfil_inicial": "Principal",
     "mostrar_perfil": false,
-    "overlay": { ... }
+    "asistente_completado": true,
+    "overlay": { ... },
+    "hotkeys": { ... },
+    "obs": { ... },
+    "copias": { "maximo": 20 }
 }
 ```
 
@@ -101,7 +117,11 @@ El archivo `config.json` debe estar junto a `app.py` (o junto al `.exe`). Se pue
 | `max_cambio` | Máximo que se puede sumar o restar por comando. |
 | `perfil_inicial` | Nombre del primer perfil que se crea si todavía no existe `perfiles.json`. Por defecto `Principal`. |
 | `mostrar_perfil` | Si es `true`, el overlay muestra el nombre del perfil activo encima del número. |
+| `asistente_completado` | Si es `false`, el asistente se abre solo al iniciar. |
 | `overlay` | Estilos del número en pantalla (ver abajo). |
+| `hotkeys` | Atajos globales (ver **Atajos de teclado globales**). |
+| `obs` | Conexión con OBS WebSocket (ver **Integración con OBS WebSocket**). |
+| `copias.maximo` | Cantidad máxima de copias de seguridad que se conservan. |
 
 ### Obtener el `chatroom_id` manualmente
 
@@ -121,7 +141,7 @@ Los perfiles se guardan en `perfiles.json`, que se crea automáticamente. La pri
 
 ### Formas de cambiar de perfil
 
-- **Ventana de escritorio:** menú de perfiles en la ventana (Linux).
+- **Ventana de escritorio:** menú de perfiles en la ventana (Linux, Windows y macOS).
 - **Bandeja del sistema:** menú **Cambiar perfil** (los perfiles aparecen como opciones con tilde).
 - **Página web:** `http://127.0.0.1:5000/perfiles` (también desde **Administrar perfiles** en la bandeja).
 - **Chat:** `!perfil NombreDelPerfil` (solo usuarios permitidos).
@@ -219,6 +239,113 @@ Para mostrar el nombre del perfil de forma permanente, agregá `"mostrar_perfil"
 
 ---
 
+## Página de configuración y vista previa
+
+Abrí `http://127.0.0.1:5000/configuracion` (también desde **Configuración** en la bandeja o **Ajustes** en la ventana).
+
+La página permite:
+
+- Cambiar el canal, los usuarios permitidos, el token y los límites del contador.
+- Editar colores, tipografía, tamaño, prefijo, sufijo y posición del overlay con **vista previa en vivo**.
+- Configurar atajos globales y la integración con OBS.
+- Crear copias, exportar, importar y restaurar respaldos.
+
+Los cambios de estilo se aplican al instante en las fuentes de OBS que ya estén abiertas. Los cambios de `host` o `puerto` necesitan reiniciar el programa.
+
+El token de API y la contraseña de OBS nunca se muestran. Si dejás esos campos vacíos, se conserva el valor guardado; para borrarlos, marcá las casillas **Quitar**.
+
+---
+
+## Atajos de teclado globales
+
+En la página de configuración, marcá **Activar atajos globales** y completá las combinaciones. El formato es:
+
+```text
+<ctrl>+<alt>+up
+<ctrl>+<alt>+down
+<ctrl>+<alt>+0
+<ctrl>+<alt>+F8
+```
+
+También podés elegir cuánto suma o resta cada atajo con **Cantidad por atajo**.
+
+- Linux: usa `python-xlib` sobre X11. En Wayland pueden no funcionar.
+- Windows/macOS: usa `pynput`.
+- Si una combinación ya está en uso por otro programa, probá con otra.
+
+---
+
+## Integración con OBS WebSocket
+
+Permite que el programa cree o actualice solo la fuente Navegador.
+
+En OBS:
+
+1. **Herramientas → Configuración de WebSocket**.
+2. Habilitá el servidor.
+3. Anotá el puerto (por defecto `4455`) y la contraseña.
+
+En la página de configuración, dentro de **Integración con OBS**:
+
+- **Servidor:** `127.0.0.1` si OBS está en la misma computadora.
+- **Puerto WebSocket:** normalmente `4455`.
+- **Contraseña de OBS:** la misma que configuraste en OBS.
+- **Escena:** opcional. Si queda vacía, se usa la escena al aire.
+- **Nombre de la fuente:** por defecto `Contador Kick`.
+- **Ancho y alto:** tamaño de la fuente.
+
+Usá **Probar conexión** para verificar y **Aplicar ahora** para crear o actualizar la fuente. Si marcás **Crear o actualizar la fuente al iniciar**, se hace automáticamente al abrir el programa.
+
+La integración usa OBS WebSocket v5 y no necesita instalar ninguna librería extra.
+
+---
+
+## Copias de seguridad, exportar e importar
+
+Las copias se guardan en la carpeta `copias/`, junto al programa. Incluyen los perfiles y la configuración.
+
+Se crea una copia automáticamente:
+
+- Al iniciar.
+- Antes de guardar la configuración.
+- Antes de importar un respaldo.
+- Antes de restaurar una copia.
+
+Por defecto se conservan las últimas 20. Podés cambiarlo con `copias.maximo`.
+
+Desde la página de configuración podés:
+
+- **Crear copia ahora**.
+- **Exportar** un archivo JSON.
+- **Importar** un archivo exportado o una copia.
+- **Restaurar** una copia de la lista.
+
+Desde la bandeja también está **Crear copia de seguridad**.
+
+> Los respaldos incluyen el token de API y la contraseña de OBS. Guardalos en un lugar privado.
+
+---
+
+## Asistente de configuración
+
+Es una guía de tres pasos que se abre sola la primera vez (cuando `asistente_completado` es `false`).
+
+También se puede abrir desde:
+
+- La bandeja: **Asistente de configuración**.
+- La ventana: botón **Asistente**.
+- El navegador: `http://127.0.0.1:5000/configuracion?asistente=1`
+
+Pasos:
+
+1. Canal y permisos.
+2. Estilo del overlay con vista previa.
+3. Atajos, OBS y copias (opcional).
+
+Al presionar **Finalizar** se guarda todo y el asistente no vuelve a abrirse solo.
+
+---
+
 ## API HTTP (Stream Deck, scripts, bots)
 
 El servidor local expone una API sencilla:
@@ -272,6 +399,44 @@ curl -X POST http://127.0.0.1:5000/api/profiles \
 
 Si configuraste `api_token`, agregá el encabezado `X-API-Token: TU_TOKEN` o el parámetro `?token=TU_TOKEN`.
 
+### Configuración, estado y respaldos
+
+```bash
+# Ver la configuración (los secretos vienen vacíos)
+curl http://127.0.0.1:5000/api/config
+
+# Guardar configuración (mismos campos que config.json)
+curl -X POST http://127.0.0.1:5000/api/config \
+     -H "Content-Type: application/json" \
+     -d '{"channel": "tucanal", "overlay": {"color": "#53fc18"}}'
+
+# Estado del chat, atajos y OBS
+curl http://127.0.0.1:5000/api/estado
+
+# Probar OBS / aplicar la fuente
+curl -X POST http://127.0.0.1:5000/api/obs/probar \
+     -H "Content-Type: application/json" \
+     -d '{"obs": {"host": "127.0.0.1", "puerto": 4455, "password": ""}}'
+
+curl -X POST http://127.0.0.1:5000/api/obs/aplicar \
+     -H "Content-Type: application/json" \
+     -d '{"obs": {"host": "127.0.0.1", "puerto": 4455, "password": ""}}'
+
+# Exportar e importar un respaldo
+curl -OJ http://127.0.0.1:5000/api/exportar
+
+curl -X POST http://127.0.0.1:5000/api/importar \
+     -H "Content-Type: application/json" \
+     --data-binary @ContadorKick-respaldo.json
+
+# Copias de seguridad
+curl http://127.0.0.1:5000/api/copias
+curl -X POST http://127.0.0.1:5000/api/copias/crear
+curl -X POST http://127.0.0.1:5000/api/copias/restaurar \
+     -H "Content-Type: application/json" \
+     -d '{"nombre": "respaldo-20260101-120000-000000.json"}'
+```
+
 ---
 
 ## Registro de errores
@@ -317,5 +482,5 @@ Para la bandeja del sistema en XFCE se usa el plugin **Indicator** (`xfce4-indic
 
 - El servidor escucha solo en `127.0.0.1` por defecto. No lo expongas a Internet sin cambiar `host` y `api_token`.
 - Es posible que Windows Firewall pida permiso la primera vez. Aceptá solo para redes privadas.
-- Si usás el `.exe`, no lo muevas solo: tiene que estar junto a `config.json` (o usar el incluido). Los archivos `contador.txt` y `perfiles.json` se crean a su lado.
-- La página de administración está en `http://127.0.0.1:5000/perfiles`. Si configuraste `api_token`, ingresalo en la sección **Token de API** de esa página.
+- Si usás el `.exe`, no lo muevas solo: tiene que estar junto a `config.json` (o usar el incluido). Los archivos `contador.txt`, `perfiles.json` y la carpeta `copias/` se crean a su lado.
+- La página de administración está en `http://127.0.0.1:5000/perfiles`. La configuración completa está en `http://127.0.0.1:5000/configuracion`. Si configuraste `api_token`, ingresalo en la sección **Token de API**.

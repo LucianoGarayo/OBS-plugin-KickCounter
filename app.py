@@ -1,4 +1,5 @@
 import copy
+import datetime
 import hmac
 import json
 import logging
@@ -8,6 +9,7 @@ import signal
 import socket
 import sys
 import threading
+import time
 import traceback
 import webbrowser
 from logging.handlers import RotatingFileHandler
@@ -15,7 +17,7 @@ from urllib.parse import quote
 from urllib.request import Request, urlopen
 
 import websocket
-from flask import Flask, jsonify, render_template, request
+from flask import Flask, Response, jsonify, render_template, request
 from flask_socketio import SocketIO, emit
 from PIL import Image, ImageDraw
 from pystray import Icon, Menu, MenuItem
@@ -38,6 +40,7 @@ ruta_templates = os.path.join(directorio_recursos, "templates")
 ruta_contador = os.path.join(directorio_base, "contador.txt")
 ruta_perfiles = os.path.join(directorio_base, "perfiles.json")
 ruta_log = os.path.join(directorio_base, "contador.log")
+ruta_copias = os.path.join(directorio_base, "copias")
 
 # En un .exe de PyInstaller con --noconsole, stdout/stderr son None.
 # Los redirigimos a devnull para que ninguna librería falle al escribir.
@@ -98,6 +101,7 @@ CONFIG_POR_DEFECTO = {
     "max_cambio": 100000,
     "perfil_inicial": "Principal",
     "mostrar_perfil": False,
+    "asistente_completado": True,
     "overlay": {
         "color": "#ffffff",
         "contorno": "#000000",
@@ -110,6 +114,26 @@ CONFIG_POR_DEFECTO = {
         "horizontal": "left",
         "vertical": "top",
         "fondo": "transparent",
+    },
+    "hotkeys": {
+        "activo": False,
+        "sumar": "<ctrl>+<alt>+up",
+        "restar": "<ctrl>+<alt>+down",
+        "reset": "<ctrl>+<alt>+0",
+        "cantidad": 1,
+    },
+    "obs": {
+        "activo": False,
+        "host": "127.0.0.1",
+        "puerto": 4455,
+        "password": "",
+        "escena": "",
+        "fuente": "Contador Kick",
+        "ancho": 1920,
+        "alto": 1080,
+    },
+    "copias": {
+        "maximo": 20,
     },
 }
 
@@ -196,6 +220,46 @@ def _normalizar_overlay(datos):
     return base
 
 
+def _normalizar_hotkeys(datos):
+    base = copy.deepcopy(CONFIG_POR_DEFECTO["hotkeys"])
+    if not isinstance(datos, dict):
+        return base
+
+    base["activo"] = _booleano(datos.get("activo"), base["activo"])
+    for clave in ("sumar", "restar", "reset"):
+        base[clave] = _texto(datos.get(clave), base[clave], 80).strip()
+    base["cantidad"] = _entero(datos.get("cantidad"), base["cantidad"], 1, 100000)
+    return base
+
+
+def _normalizar_obs(datos):
+    base = copy.deepcopy(CONFIG_POR_DEFECTO["obs"])
+    if not isinstance(datos, dict):
+        return base
+
+    base["activo"] = _booleano(datos.get("activo"), base["activo"])
+    base["host"] = (
+        _texto(datos.get("host"), base["host"], 200).strip() or base["host"]
+    )
+    base["puerto"] = _entero(datos.get("puerto"), base["puerto"], 1, 65535)
+    base["password"] = _texto(datos.get("password"), base["password"], 200)
+    base["escena"] = _texto(datos.get("escena"), "", 100).strip()
+    base["fuente"] = (
+        _texto(datos.get("fuente"), base["fuente"], 100).strip() or base["fuente"]
+    )
+    base["ancho"] = _entero(datos.get("ancho"), base["ancho"], 16, 7680)
+    base["alto"] = _entero(datos.get("alto"), base["alto"], 16, 4320)
+    return base
+
+
+def _normalizar_copias(datos):
+    base = copy.deepcopy(CONFIG_POR_DEFECTO["copias"])
+    if not isinstance(datos, dict):
+        return base
+    base["maximo"] = _entero(datos.get("maximo"), base["maximo"], 1, 200)
+    return base
+
+
 def resolver_chatroom_id(canal):
     """Obtiene el chatroom_id de Kick a partir del nombre del canal."""
     url = "https://kick.com/api/v2/channels/" + quote(canal)
@@ -236,6 +300,66 @@ def resolver_chatroom_id(canal):
     return chatroom_id
 
 
+def _normalizar_config_datos(datos, resolver_canal=False):
+    """Convierte un diccionario de config.json en una configuración válida.
+
+    Devuelve ``(config, aviso)``. Si el canal no se puede resolver, la
+    configuración se conserva con el chat desactivado y se devuelve el aviso
+    para mostrarlo en la interfaz.
+    """
+    if not isinstance(datos, dict):
+        raise ConfigError("config.json debe contener un objeto JSON.")
+
+    config = copy.deepcopy(CONFIG_POR_DEFECTO)
+
+    usuarios = datos.get("usuarios_permitidos", [])
+    if not isinstance(usuarios, list):
+        raise ConfigError("'usuarios_permitidos' debe ser una lista de nombres.")
+    config["usuarios_permitidos"] = [
+        str(usuario).strip().lower() for usuario in usuarios if str(usuario).strip()
+    ]
+
+    chatroom_id = None
+    if datos.get("chatroom_id") not in (None, ""):
+        chatroom_id = _entero(datos.get("chatroom_id"), 0)
+        if chatroom_id <= 0:
+            chatroom_id = None
+
+    canal = str(datos.get("channel") or "").strip().lstrip("@")
+    aviso = ""
+    if not chatroom_id and canal and resolver_canal:
+        try:
+            chatroom_id = resolver_chatroom_id(canal)
+        except ConfigError as error:
+            aviso = str(error)
+            log.warning("%s", aviso)
+
+    config["chatroom_id"] = chatroom_id
+    config["channel"] = canal
+    config["host"] = str(datos.get("host") or "127.0.0.1").strip()
+    config["puerto"] = _entero(datos.get("puerto"), 5000, 1, 65535)
+    config["api_token"] = str(datos.get("api_token") or "").strip()
+    config["permitir_negativos"] = _booleano(
+        datos.get("permitir_negativos"), True
+    )
+    config["max_cambio"] = _entero(datos.get("max_cambio"), 100000, 1)
+    config["perfil_inicial"] = (
+        _normalizar_nombre_perfil(datos.get("perfil_inicial")) or "Principal"
+    )
+    config["mostrar_perfil"] = _booleano(datos.get("mostrar_perfil"), False)
+    config["asistente_completado"] = _booleano(
+        datos.get("asistente_completado"),
+        CONFIG_POR_DEFECTO["asistente_completado"],
+    )
+    config["overlay"] = _normalizar_overlay(datos.get("overlay"))
+    config["hotkeys"] = _normalizar_hotkeys(datos.get("hotkeys"))
+    config["obs"] = _normalizar_obs(datos.get("obs"))
+    config["copias"] = _normalizar_copias(datos.get("copias"))
+    config["chat_activo"] = bool(chatroom_id)
+
+    return config, aviso
+
+
 def cargar_config():
     ruta = ruta_config if os.path.exists(ruta_config) else ruta_config_incluida
     if not os.path.exists(ruta):
@@ -252,55 +376,55 @@ def cargar_config():
     except OSError as error:
         raise ConfigError("No se pudo leer config.json: %s" % error)
 
-    if not isinstance(datos, dict):
-        raise ConfigError("config.json debe contener un objeto JSON.")
+    config, _ = _normalizar_config_datos(datos, resolver_canal=True)
 
-    config = copy.deepcopy(CONFIG_POR_DEFECTO)
-
-    usuarios = datos.get("usuarios_permitidos", [])
-    if not isinstance(usuarios, list):
-        raise ConfigError("'usuarios_permitidos' debe ser una lista de nombres.")
-    config["usuarios_permitidos"] = [
-        str(usuario).strip().lower() for usuario in usuarios if str(usuario).strip()
-    ]
     if not config["usuarios_permitidos"]:
         log.warning(
             "No hay usuarios permitidos; se ignorarán todos los comandos del chat."
         )
-
-    chatroom_id = None
-    if datos.get("chatroom_id") not in (None, ""):
-        chatroom_id = _entero(datos.get("chatroom_id"), 0)
-        if chatroom_id <= 0:
-            chatroom_id = None
-
-    canal = str(datos.get("channel") or "").strip().lstrip("@")
-    if not chatroom_id:
-        if canal:
-            chatroom_id = resolver_chatroom_id(canal)
-        else:
-            raise ConfigError(
-                "Configurá 'chatroom_id' o 'channel' en config.json.\n"
-                "Podés obtener 'chatroom_id' desde "
-                "https://kick.com/api/v2/channels/TU_CANAL"
-            )
-
-    config["chatroom_id"] = chatroom_id
-    config["channel"] = canal
-    config["host"] = str(datos.get("host") or "127.0.0.1").strip()
-    config["puerto"] = _entero(datos.get("puerto"), 5000, 1, 65535)
-    config["api_token"] = str(datos.get("api_token") or "").strip()
-    config["permitir_negativos"] = _booleano(
-        datos.get("permitir_negativos"), True
-    )
-    config["max_cambio"] = _entero(datos.get("max_cambio"), 100000, 1)
-    config["perfil_inicial"] = (
-        _normalizar_nombre_perfil(datos.get("perfil_inicial")) or "Principal"
-    )
-    config["mostrar_perfil"] = _booleano(datos.get("mostrar_perfil"), False)
-    config["overlay"] = _normalizar_overlay(datos.get("overlay"))
+    if not config["chat_activo"]:
+        log.warning(
+            "El chat está desactivado: configurá 'channel' o 'chatroom_id'."
+        )
 
     return config
+
+
+def _config_serializable(config):
+    return {
+        "chatroom_id": config.get("chatroom_id"),
+        "channel": config.get("channel") or "",
+        "usuarios_permitidos": list(config.get("usuarios_permitidos") or []),
+        "host": config.get("host") or "127.0.0.1",
+        "puerto": int(config.get("puerto") or 5000),
+        "api_token": config.get("api_token") or "",
+        "permitir_negativos": bool(config.get("permitir_negativos", True)),
+        "max_cambio": int(config.get("max_cambio") or 100000),
+        "perfil_inicial": config.get("perfil_inicial") or "Principal",
+        "mostrar_perfil": bool(config.get("mostrar_perfil", False)),
+        "asistente_completado": bool(config.get("asistente_completado", True)),
+        "overlay": copy.deepcopy(config.get("overlay") or {}),
+        "hotkeys": copy.deepcopy(config.get("hotkeys") or {}),
+        "obs": copy.deepcopy(config.get("obs") or {}),
+        "copias": copy.deepcopy(config.get("copias") or {}),
+    }
+
+
+def guardar_config(config):
+    """Escribe config.json de forma atómica junto al ejecutable."""
+    datos = _config_serializable(config)
+    try:
+        os.makedirs(os.path.dirname(ruta_config) or ".", exist_ok=True)
+        temporal = ruta_config + ".tmp"
+        with open(temporal, "w", encoding="utf-8") as archivo:
+            json.dump(datos, archivo, ensure_ascii=False, indent=4)
+            archivo.flush()
+            os.fsync(archivo.fileno())
+        os.replace(temporal, ruta_config)
+        return True
+    except OSError:
+        log.exception("No se pudo guardar la configuración en %s", ruta_config)
+        return False
 
 
 def mostrar_error(mensaje):
@@ -355,10 +479,18 @@ perfiles = {}
 perfil_activo = ""
 estado_lock = threading.RLock()
 evento_detener = threading.Event()
+evento_reconectar_chat = threading.Event()
 ws_actual = None
 ws_lock = threading.Lock()
 icono_global = None
 ventana_escritorio = None
+gestor_hotkeys = None
+gestor_obs = None
+estado_hotkeys = {
+    "activo": False,
+    "mensaje": "Desactivados",
+    "combinaciones": {},
+}
 HOST = "127.0.0.1"
 PUERTO = 5000
 URL_LOCAL = "http://127.0.0.1:5000"
@@ -685,6 +817,446 @@ def aplicar_cambio(delta=None, valor=None):
 
 
 # -------------------------------------------------
+# Copias de seguridad e importación / exportación
+# -------------------------------------------------
+def _ruta_copia(nombre):
+    nombre = os.path.basename(str(nombre or "").strip())
+    if not nombre or not nombre.endswith(".json"):
+        raise ValueError("Nombre de copia inválido.")
+    ruta = os.path.join(ruta_copias, nombre)
+    if not os.path.isfile(ruta):
+        raise ValueError("No existe la copia '%s'." % nombre)
+    return ruta
+
+
+def _limitar_copias():
+    maximo = _entero(
+        (CONFIG.get("copias") or {}).get("maximo"),
+        CONFIG_POR_DEFECTO["copias"]["maximo"],
+        1,
+        200,
+    )
+    try:
+        archivos = sorted(
+            nombre
+            for nombre in os.listdir(ruta_copias)
+            if nombre.endswith(".json")
+        )
+    except OSError:
+        return
+
+    for nombre in archivos[:-maximo] if len(archivos) > maximo else []:
+        try:
+            os.remove(os.path.join(ruta_copias, nombre))
+        except OSError:
+            log.warning("No se pudo borrar la copia antigua %s", nombre)
+
+
+def datos_respaldo(motivo="manual"):
+    with estado_lock:
+        config_actual = _config_serializable(CONFIG)
+        perfiles_actuales = _serializar_perfiles()
+
+    return {
+        "version": 2,
+        "fecha": datetime.datetime.now().isoformat(timespec="seconds"),
+        "motivo": motivo,
+        "config": config_actual,
+        "perfiles": perfiles_actuales,
+    }
+
+
+def crear_respaldo(motivo="manual"):
+    """Crea una copia JSON de la configuración y los perfiles."""
+    try:
+        os.makedirs(ruta_copias, exist_ok=True)
+        nombre = "respaldo-%s.json" % datetime.datetime.now().strftime(
+            "%Y%m%d-%H%M%S-%f"
+        )
+        ruta = os.path.join(ruta_copias, nombre)
+        temporal = ruta + ".tmp"
+        with open(temporal, "w", encoding="utf-8") as archivo:
+            json.dump(
+                datos_respaldo(motivo),
+                archivo,
+                ensure_ascii=False,
+                indent=2,
+            )
+            archivo.flush()
+            os.fsync(archivo.fileno())
+        os.replace(temporal, ruta)
+        _limitar_copias()
+        log.info("Copia de seguridad creada: %s", nombre)
+        return nombre
+    except OSError:
+        log.exception("No se pudo crear la copia de seguridad")
+        return None
+
+
+def listar_copias():
+    try:
+        nombres = sorted(
+            nombre
+            for nombre in os.listdir(ruta_copias)
+            if nombre.endswith(".json")
+        )
+    except OSError:
+        return []
+
+    copias = []
+    for nombre in reversed(nombres):
+        ruta = os.path.join(ruta_copias, nombre)
+        try:
+            with open(ruta, "r", encoding="utf-8") as archivo:
+                datos = json.load(archivo)
+            perfiles_copia = _extraer_perfiles(datos.get("perfiles") or {})
+            copias.append(
+                {
+                    "nombre": nombre,
+                    "fecha": datos.get("fecha", ""),
+                    "motivo": datos.get("motivo", ""),
+                    "perfiles": len(perfiles_copia[0]),
+                    "tamano": os.path.getsize(ruta),
+                }
+            )
+        except Exception:
+            copias.append(
+                {
+                    "nombre": nombre,
+                    "fecha": "",
+                    "motivo": "No se pudo leer",
+                    "perfiles": 0,
+                    "tamano": os.path.getsize(ruta) if os.path.exists(ruta) else 0,
+                }
+            )
+    return copias
+
+
+def _extraer_perfiles(datos):
+    """Acepta un respaldo completo o un perfiles.json y devuelve perfiles."""
+    if not isinstance(datos, dict):
+        raise ValueError("Los perfiles deben ser un objeto JSON.")
+
+    if isinstance(datos.get("perfiles"), dict) and isinstance(
+        (datos.get("perfiles") or {}).get("perfiles"), dict
+    ):
+        datos = datos["perfiles"]
+
+    crudos = datos.get("perfiles") if isinstance(datos, dict) else None
+    if not isinstance(crudos, dict) or not crudos:
+        # Formato antiguo: {"Nombre": {"contador": 1}, ...}
+        if isinstance(datos, dict) and "activo" not in datos and all(
+            isinstance(valor, (dict, int)) for valor in datos.values()
+        ):
+            crudos = datos
+            datos = {"perfiles": crudos}
+        else:
+            raise ValueError("El archivo no contiene perfiles válidos.")
+
+    cargados = {}
+    for nombre, info in crudos.items():
+        nombre = _normalizar_nombre_perfil(nombre)
+        if not nombre:
+            continue
+        if _resolver_perfil(nombre, cargados) is not None:
+            continue
+        if isinstance(info, dict):
+            valor = _entero(info.get("contador"), 0)
+        else:
+            valor = _entero(info, 0)
+        cargados[nombre] = {"contador": valor}
+
+    if not cargados:
+        raise ValueError("No hay perfiles válidos en el archivo.")
+
+    activo = _resolver_perfil(datos.get("activo"), cargados)
+    if activo is None:
+        activo = next(iter(cargados))
+    return cargados, activo
+
+
+def _aplicar_perfiles(cargados, activo):
+    global perfiles, perfil_activo, contador
+
+    with estado_lock:
+        perfiles = cargados
+        perfil_activo = activo
+        contador = perfiles[activo]["contador"]
+        guardar_perfiles()
+        guardar_contador(contador)
+        valor = contador
+
+    socketio.emit("actualizar", {"valor": valor, "perfil": activo})
+    refrescar_menu()
+    return True
+
+
+def importar_respaldo(datos):
+    """Importa perfiles (y opcionalmente configuración) desde un respaldo."""
+    if not isinstance(datos, dict):
+        raise ValueError("El archivo de respaldo no es válido.")
+
+    if "perfiles" in datos:
+        cargados, activo = _extraer_perfiles(datos.get("perfiles"))
+    else:
+        cargados, activo = _extraer_perfiles(datos)
+
+    config_nueva = None
+    aviso_config = ""
+    if isinstance(datos.get("config"), dict):
+        config_nueva, aviso_config = _normalizar_config_datos(
+            datos["config"], resolver_canal=True
+        )
+
+    crear_respaldo("antes de importar")
+    _aplicar_perfiles(cargados, activo)
+
+    if config_nueva is not None:
+        _aplicar_config_en_memoria(config_nueva)
+        guardar_config(config_nueva)
+
+    log.info("Respaldo importado: %s perfiles (activo: %s).", len(cargados), activo)
+    return {
+        "perfiles": len(cargados),
+        "activo": activo,
+        "configuracion": config_nueva is not None,
+        "aviso": aviso_config,
+    }
+
+
+def restaurar_copia(nombre):
+    ruta = _ruta_copia(nombre)
+    with open(ruta, "r", encoding="utf-8") as archivo:
+        datos = json.load(archivo)
+    crear_respaldo("antes de restaurar %s" % nombre)
+    resultado = importar_respaldo(datos)
+    resultado["nombre"] = os.path.basename(nombre)
+    return resultado
+
+
+# -------------------------------------------------
+# Configuración en caliente, atajos y OBS
+# -------------------------------------------------
+def _combinar_config_entrante(datos):
+    """Completa los secretos que la interfaz web nunca recibe."""
+    actual = _config_serializable(CONFIG)
+    entrante = copy.deepcopy(datos or {})
+    if not isinstance(entrante, dict):
+        raise ValueError("La configuración debe ser un objeto JSON.")
+
+    for clave in ("overlay", "hotkeys", "obs", "copias"):
+        if isinstance(entrante.get(clave), dict):
+            fusion = copy.deepcopy(actual.get(clave) or {})
+            fusion.update(entrante[clave])
+            actual[clave] = fusion
+            entrante.pop(clave, None)
+
+    for clave, valor in entrante.items():
+        if clave in ("api_token_configurado", "obs_estado", "hotkeys_estado",
+                     "chat_activo", "url_local", "version"):
+            continue
+        if clave == "api_token":
+            if valor:
+                actual["api_token"] = str(valor).strip()
+            continue
+        if clave == "quitar_api_token":
+            if _booleano(valor, False):
+                actual["api_token"] = ""
+            continue
+        actual[clave] = valor
+
+    obs = actual.get("obs") or {}
+    if not obs.get("password") and not _booleano(obs.get("quitar_password"), False):
+        obs["password"] = CONFIG.get("obs", {}).get("password", "")
+    obs.pop("quitar_password", None)
+    actual["obs"] = obs
+    return actual
+
+
+def _emitir_config():
+    with estado_lock:
+        overlay = copy.deepcopy(CONFIG.get("overlay") or {})
+        overlay["mostrar_perfil"] = bool(CONFIG.get("mostrar_perfil"))
+    socketio.emit("config", {"overlay": overlay})
+
+
+def _aplicar_config_en_memoria(config):
+    global CONFIG
+
+    anterior = CONFIG
+    CONFIG = config
+
+    if (
+        anterior.get("chatroom_id") != config.get("chatroom_id")
+        or anterior.get("channel") != config.get("channel")
+    ):
+        reiniciar_chat()
+
+    configurar_hotkeys()
+    configurar_obs()
+    _emitir_config()
+
+    requiere_reinicio = (
+        anterior.get("host") != config.get("host")
+        or anterior.get("puerto") != config.get("puerto")
+    )
+    return requiere_reinicio
+
+
+def aplicar_config(datos, guardar=True):
+    """Normaliza, guarda y aplica una configuración nueva."""
+    datos_completos = _combinar_config_entrante(datos)
+
+    # Si cambió el canal pero el formulario todavía manda el chatroom_id
+    # anterior, lo descartamos para que se busque el del canal nuevo.
+    canal_anterior = str(CONFIG.get("channel") or "").strip().lstrip("@")
+    canal_nuevo = str(datos_completos.get("channel") or "").strip().lstrip("@")
+    if (
+        canal_nuevo != canal_anterior
+        and datos_completos.get("chatroom_id") == CONFIG.get("chatroom_id")
+    ):
+        datos_completos["chatroom_id"] = None
+
+    config, aviso = _normalizar_config_datos(datos_completos, resolver_canal=True)
+
+    anterior = _config_serializable(CONFIG)
+    nueva = _config_serializable(config)
+    if guardar and anterior != nueva:
+        crear_respaldo("antes de guardar configuración")
+
+    requiere_reinicio = _aplicar_config_en_memoria(config)
+
+    if guardar and not guardar_config(config):
+        raise OSError("No se pudo escribir config.json.")
+
+    return config, aviso, requiere_reinicio
+
+
+def config_publica():
+    config = _config_serializable(CONFIG)
+    token_configurado = bool(config.get("api_token"))
+    config["api_token"] = ""
+    config["api_token_configurado"] = token_configurado
+
+    obs = dict(config.get("obs") or {})
+    password_configurada = bool(obs.get("password"))
+    obs["password"] = ""
+    obs["password_configurada"] = password_configurada
+    config["obs"] = obs
+
+    config["chat_activo"] = bool(CONFIG.get("chatroom_id"))
+    config["hotkeys_estado"] = dict(estado_hotkeys)
+    config["obs_estado"] = estado_obs_publico()
+    config["url_local"] = URL_LOCAL
+    config["version"] = 2
+    return config
+
+
+def configurar_hotkeys():
+    global gestor_hotkeys, estado_hotkeys
+
+    try:
+        import hotkeys as modulo_hotkeys
+    except Exception as error:
+        estado_hotkeys = {
+            "activo": False,
+            "mensaje": "Atajos no disponibles: %s" % error,
+            "combinaciones": {},
+        }
+        log.info("Atajos no disponibles: %s", error)
+        return estado_hotkeys
+
+    if gestor_hotkeys is None:
+        gestor_hotkeys = modulo_hotkeys.GestorHotkeys(
+            lambda cantidad: aplicar_cambio(delta=cantidad),
+            lambda cantidad: aplicar_cambio(delta=-cantidad),
+            lambda: aplicar_cambio(valor=0),
+        )
+
+    estado_hotkeys = gestor_hotkeys.configurar(CONFIG.get("hotkeys") or {})
+    return estado_hotkeys
+
+
+def detener_hotkeys():
+    if gestor_hotkeys is not None:
+        try:
+            gestor_hotkeys.cerrar()
+        except Exception:
+            log.exception("No se pudieron cerrar los atajos")
+
+
+def estado_obs_publico():
+    if gestor_obs is None:
+        return {
+            "activo": False,
+            "conectado": False,
+            "mensaje": "Desactivado",
+            "detalle": {},
+        }
+    return gestor_obs.obtener_estado()
+
+
+def configurar_obs():
+    global gestor_obs
+
+    try:
+        import obs_client as modulo_obs
+    except Exception as error:
+        log.info("Integración con OBS no disponible: %s", error)
+        return
+
+    if gestor_obs is None:
+        gestor_obs = modulo_obs.GestorOBS()
+    gestor_obs.configurar(CONFIG.get("obs") or {}, URL_LOCAL + "/overlay")
+
+
+def detener_obs():
+    if gestor_obs is not None:
+        try:
+            gestor_obs.cerrar()
+        except Exception:
+            log.exception("No se pudo cerrar la integración con OBS")
+
+
+def _obs_para_accion(datos_obs):
+    """Completa la contraseña guardada si la interfaz no la envía."""
+    datos = copy.deepcopy(datos_obs or {})
+    if not isinstance(datos, dict):
+        datos = {}
+    quitar = _booleano(datos.pop("quitar_password", False), False)
+    if not datos.get("password") and not quitar:
+        datos["password"] = CONFIG.get("obs", {}).get("password", "")
+    return _normalizar_obs(datos)
+
+
+def probar_obs(datos_obs):
+    global gestor_obs
+    try:
+        import obs_client as modulo_obs
+    except Exception as error:
+        raise RuntimeError("Integración con OBS no disponible: %s" % error)
+
+    if gestor_obs is None:
+        gestor_obs = modulo_obs.GestorOBS()
+    config = _obs_para_accion(datos_obs)
+    return gestor_obs.probar(config)
+
+
+def aplicar_obs(datos_obs):
+    global gestor_obs
+    try:
+        import obs_client as modulo_obs
+    except Exception as error:
+        raise RuntimeError("Integración con OBS no disponible: %s" % error)
+
+    if gestor_obs is None:
+        gestor_obs = modulo_obs.GestorOBS()
+    config = _obs_para_accion(datos_obs)
+    return gestor_obs.aplicar_ahora(config, URL_LOCAL + "/overlay")
+
+
+
+# -------------------------------------------------
 # Chat de Kick
 # -------------------------------------------------
 KICK_PUSHER_URL = (
@@ -763,12 +1335,51 @@ def procesar_mensaje_chat(mensaje):
         log.exception("Error procesando un mensaje del chat")
 
 
+def reiniciar_chat():
+    """Fuerza una reconexión al chat para aplicar un canal nuevo."""
+    evento_reconectar_chat.set()
+    with ws_lock:
+        ws = ws_actual
+    if ws is not None:
+        try:
+            ws.close()
+        except Exception:
+            log.exception("No se pudo cerrar la conexión anterior con Kick")
+
+
+def _esperar_chat(segundos):
+    fin = time.monotonic() + max(0, segundos)
+    while not evento_detener.is_set():
+        if evento_reconectar_chat.is_set():
+            return True
+        restante = fin - time.monotonic()
+        if restante <= 0:
+            return False
+        evento_detener.wait(min(restante, 0.5))
+    return False
+
+
 def escuchar_chat_kick():
     global ws_actual
 
     espera = 1
+    aviso_chat = False
 
     while not evento_detener.is_set():
+        chatroom_id = CONFIG.get("chatroom_id")
+
+        if not chatroom_id:
+            if not aviso_chat:
+                log.info(
+                    "Chat desactivado: falta configurar 'channel' o 'chatroom_id'."
+                )
+                aviso_chat = True
+            evento_reconectar_chat.wait(5.0)
+            evento_reconectar_chat.clear()
+            continue
+
+        aviso_chat = False
+        evento_reconectar_chat.clear()
 
         def on_open(ws):
             nonlocal espera
@@ -777,13 +1388,11 @@ def escuchar_chat_kick():
                 "event": "pusher:subscribe",
                 "data": {
                     "auth": "",
-                    "channel": "chatrooms.%s.v2" % CONFIG["chatroom_id"],
+                    "channel": "chatrooms.%s.v2" % chatroom_id,
                 },
             }
             ws.send(json.dumps(suscripcion))
-            log.info(
-                "Conectado al chat de Kick (chatroom %s).", CONFIG["chatroom_id"]
-            )
+            log.info("Conectado al chat de Kick (chatroom %s).", chatroom_id)
 
         def on_message(ws, mensaje):
             procesar_mensaje_chat(mensaje)
@@ -817,8 +1426,13 @@ def escuchar_chat_kick():
         if evento_detener.is_set():
             break
 
+        if evento_reconectar_chat.is_set():
+            evento_reconectar_chat.clear()
+            espera = 1
+            continue
+
         log.info("Reconectando al chat en %s segundo(s)...", espera)
-        evento_detener.wait(espera)
+        _esperar_chat(espera)
         espera = min(espera * 2, 60)
 
 
@@ -1014,6 +1628,164 @@ def api_profiles():
 
 
 # -------------------------------------------------
+# Configuración web, respaldos y OBS
+# -------------------------------------------------
+@app.route("/configuracion")
+def pagina_configuracion():
+    return render_template("configuracion.html")
+
+
+@app.route("/asistente")
+def pagina_asistente():
+    return render_template("configuracion.html")
+
+
+@app.route("/api/config", methods=["GET", "POST"])
+def api_config():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+
+    if request.method == "GET":
+        return jsonify(config_publica())
+
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({"error": "Enviá la configuración como JSON."}), 400
+
+    try:
+        _, aviso, requiere_reinicio = aplicar_config(datos)
+    except ConfigError as error:
+        return jsonify({"error": str(error)}), 400
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    except OSError as error:
+        return jsonify({"error": str(error)}), 500
+
+    return jsonify(
+        {
+            "config": config_publica(),
+            "aviso": aviso,
+            "requiere_reinicio": requiere_reinicio,
+        }
+    )
+
+
+@app.route("/api/estado")
+def api_estado():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+    return jsonify(
+        {
+            "chat_activo": bool(CONFIG.get("chatroom_id")),
+            "hotkeys_estado": dict(estado_hotkeys),
+            "obs_estado": estado_obs_publico(),
+        }
+    )
+
+
+@app.route("/api/obs/probar", methods=["POST"])
+def api_obs_probar():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+
+    datos = request.get_json(silent=True) or {}
+    obs = datos.get("obs") if isinstance(datos.get("obs"), dict) else datos
+    try:
+        detalle = probar_obs(obs)
+    except Exception as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({"ok": True, "detalle": detalle})
+
+
+@app.route("/api/obs/aplicar", methods=["POST"])
+def api_obs_aplicar():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+
+    datos = request.get_json(silent=True) or {}
+    obs = datos.get("obs") if isinstance(datos.get("obs"), dict) else datos
+    try:
+        detalle = aplicar_obs(obs)
+    except Exception as error:
+        return jsonify({"error": str(error)}), 400
+    return jsonify({"ok": True, "detalle": detalle})
+
+
+@app.route("/api/exportar")
+def api_exportar():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+
+    contenido = json.dumps(
+        datos_respaldo("exportado"), ensure_ascii=False, indent=2
+    )
+    nombre = "ContadorKick-respaldo-%s.json" % datetime.datetime.now().strftime(
+        "%Y%m%d-%H%M%S"
+    )
+    return Response(
+        contenido,
+        mimetype="application/json",
+        headers={
+            "Content-Disposition": 'attachment; filename="%s"' % nombre,
+        },
+    )
+
+
+@app.route("/api/importar", methods=["POST"])
+def api_importar():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+
+    datos = request.get_json(silent=True)
+    if not isinstance(datos, dict):
+        return jsonify({"error": "El archivo no contiene un respaldo válido."}), 400
+
+    try:
+        resultado = importar_respaldo(datos)
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    except Exception as error:
+        log.exception("No se pudo importar el respaldo")
+        return jsonify({"error": "No se pudo importar: %s" % error}), 500
+
+    return jsonify({"ok": True, "resultado": resultado})
+
+
+@app.route("/api/copias")
+def api_copias():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+    return jsonify({"copias": listar_copias()})
+
+
+@app.route("/api/copias/crear", methods=["POST"])
+def api_copias_crear():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+    nombre = crear_respaldo("manual")
+    if not nombre:
+        return jsonify({"error": "No se pudo crear la copia."}), 500
+    return jsonify({"ok": True, "nombre": nombre, "copias": listar_copias()})
+
+
+@app.route("/api/copias/restaurar", methods=["POST"])
+def api_copias_restaurar():
+    if not _autorizado_api():
+        return jsonify({"error": "No autorizado"}), 401
+
+    datos = request.get_json(silent=True) or {}
+    try:
+        resultado = restaurar_copia(datos.get("nombre"))
+    except ValueError as error:
+        return jsonify({"error": str(error)}), 400
+    except Exception as error:
+        log.exception("No se pudo restaurar la copia")
+        return jsonify({"error": "No se pudo restaurar: %s" % error}), 500
+
+    return jsonify({"ok": True, "resultado": resultado})
+
+
+# -------------------------------------------------
 # Icono de la bandeja del sistema
 # -------------------------------------------------
 def crear_icono_imagen():
@@ -1029,6 +1801,27 @@ def abrir_overlay(icon, item):
 
 def abrir_perfiles(icon, item):
     webbrowser.open(URL_LOCAL + "/perfiles")
+
+
+def abrir_configuracion(icon=None, item=None):
+    webbrowser.open(URL_LOCAL + "/configuracion")
+
+
+def abrir_asistente(icon=None, item=None):
+    webbrowser.open(URL_LOCAL + "/configuracion?asistente=1")
+
+
+def _abrir_asistente_al_inicio():
+    if evento_detener.wait(1.5):
+        return
+    try:
+        webbrowser.open(URL_LOCAL + "/configuracion?asistente=1")
+    except Exception:
+        log.exception("No se pudo abrir el asistente de configuración")
+
+
+def crear_copia_manual(icon=None, item=None):
+    crear_respaldo("manual")
 
 
 def _texto_perfil_activo(item):
@@ -1090,6 +1883,15 @@ class _ControladorVentana:
     def aplicar(self, delta):
         return aplicar_cambio(delta=delta)
 
+    def abrir_configuracion(self):
+        abrir_configuracion()
+
+    def abrir_asistente(self):
+        abrir_asistente()
+
+    def abrir_overlay(self):
+        abrir_overlay(None, None)
+
     def cerrar(self):
         detener_aplicacion()
 
@@ -1111,6 +1913,10 @@ def detener_aplicacion():
     """Cierra el servidor, el chat, la bandeja y la ventana de escritorio."""
     log.info("Cerrando aplicación...")
     evento_detener.set()
+    evento_reconectar_chat.set()
+
+    detener_hotkeys()
+    detener_obs()
 
     with ws_lock:
         ws = ws_actual
@@ -1144,30 +1950,40 @@ def cerrar_aplicacion(icon, item):
     detener_aplicacion()
 
 
-def iniciar_interfaz(icono):
-    """Inicia la ventana GTK compartiendo el bucle con la bandeja.
+def _crear_ventana_escritorio():
+    """Crea la ventana nativa disponible (Tkinter o GTK)."""
+    preferir_tk = sys.platform.startswith("win") or sys.platform == "darwin"
+    orden = ("tk", "gtk") if preferir_tk else ("gtk", "tk")
 
-    Si GTK no está disponible (por ejemplo en Windows), se mantiene el
-    comportamiento anterior: solo el icono de la bandeja.
+    for tipo in orden:
+        try:
+            if tipo == "gtk":
+                import ui_desktop
+
+                ventana = ui_desktop.VentanaContador(_ControladorVentana())
+                return ventana, "gtk", ui_desktop
+            else:
+                import ui_tk
+
+                ventana = ui_tk.VentanaContador(_ControladorVentana())
+                return ventana, "tk", ui_tk
+        except Exception as error:
+            log.info("Ventana %s no disponible: %s", tipo, error)
+
+    return None, None, None
+
+
+def iniciar_interfaz(icono):
+    """Inicia la ventana de escritorio compartiendo el bucle con la bandeja.
+
+    En Windows se prefiere Tkinter; en Linux, GTK. Si no hay ventana
+    disponible, se mantiene el comportamiento anterior: solo la bandeja.
     """
     global ventana_escritorio
 
-    try:
-        import ui_desktop
-    except Exception as error:
-        log.info(
-            "GTK no está disponible (%s); se usará solo la bandeja del sistema",
-            error,
-        )
-        icono.run()
-        return
-
-    try:
-        ventana = ui_desktop.VentanaContador(_ControladorVentana())
-    except Exception:
-        log.exception(
-            "No se pudo crear la ventana; se usará solo la bandeja del sistema"
-        )
+    ventana, tipo, modulo = _crear_ventana_escritorio()
+    if ventana is None:
+        log.info("No hay ventana de escritorio; se usará solo la bandeja")
         icono.run()
         return
 
@@ -1177,19 +1993,30 @@ def iniciar_interfaz(icono):
         icono.run_detached()
     except Exception:
         log.exception(
-            "No se pudo integrar la bandeja con GTK; se usará solo la bandeja"
+            "No se pudo integrar la bandeja; se usará solo la ventana"
         )
-        ventana_escritorio = None
         try:
-            ventana.destruir()
+            ventana.mostrar()
+            if tipo == "gtk":
+                modulo.ejecutar_bucle()
+            else:
+                ventana.ejecutar_bucle()
         except Exception:
-            pass
-        icono.run()
+            log.exception("Fallo en la interfaz de escritorio sin bandeja")
+        finally:
+            ventana_escritorio = None
+            try:
+                ventana.destruir()
+            except Exception:
+                pass
         return
 
     try:
         ventana.mostrar()
-        ui_desktop.ejecutar_bucle()
+        if tipo == "gtk":
+            modulo.ejecutar_bucle()
+        else:
+            ventana.ejecutar_bucle()
     except Exception:
         log.exception("Fallo en la interfaz de escritorio")
     finally:
@@ -1284,6 +2111,11 @@ def main():
     URL_LOCAL = "http://%s:%s" % (host_visible, PUERTO)
     log.info("Overlay para OBS: %s", URL_LOCAL)
 
+    crear_respaldo("inicio")
+
+    configurar_hotkeys()
+    configurar_obs()
+
     threading.Thread(
         target=escuchar_chat_kick, name="kick-chat", daemon=True
     ).start()
@@ -1291,12 +2123,22 @@ def main():
         target=iniciar_servidor_web, name="servidor-web", daemon=True
     ).start()
 
+    if not CONFIG.get("asistente_completado"):
+        threading.Thread(
+            target=_abrir_asistente_al_inicio,
+            name="abrir-asistente",
+            daemon=True,
+        ).start()
+
     menu = Menu(
         MenuItem("Abrir ventana", mostrar_ventana),
         Menu.SEPARATOR,
         MenuItem(_texto_perfil_activo, None, enabled=False),
         MenuItem("Cambiar perfil", _menu_cambiar_perfil()),
         MenuItem("Administrar perfiles", abrir_perfiles),
+        MenuItem("Configuración", abrir_configuracion),
+        MenuItem("Asistente de configuración", abrir_asistente),
+        MenuItem("Crear copia de seguridad", crear_copia_manual),
         Menu.SEPARATOR,
         MenuItem("Abrir overlay", abrir_overlay),
         MenuItem("Reiniciar contador", reiniciar_contador),
@@ -1319,6 +2161,9 @@ def main():
         iniciar_interfaz(icono)
     finally:
         evento_detener.set()
+        evento_reconectar_chat.set()
+        detener_hotkeys()
+        detener_obs()
         with estado_lock:
             guardar_perfiles()
             guardar_contador(contador)

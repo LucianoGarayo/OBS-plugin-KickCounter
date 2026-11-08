@@ -59,7 +59,7 @@
     </div>
 
     <script>
-        const estilo = {{ overlay | tojson }};
+        let estilo = {{ overlay | tojson }};
         const contenedor = document.getElementById('contenedor');
         const caja = document.getElementById('caja');
         const etiquetaPerfil = document.getElementById('perfil');
@@ -67,7 +67,10 @@
         let valorActual = {{ valor_inicial | tojson }};
         let perfilActual = {{ perfil_inicial | tojson }};
 
-        function aplicarEstilo() {
+        function aplicarEstilo(datos) {
+            if (datos) {
+                estilo = Object.assign({}, estilo, datos);
+            }
             document.body.style.background = estilo.fondo;
 
             const horizontal = {
@@ -140,7 +143,14 @@
             }
         }
 
-        aplicarEstilo();
+        // La página de configuración usa esta función para la vista previa.
+        window.aplicarVistaPrevia = function (nuevoEstilo) {
+            aplicarEstilo(nuevoEstilo || {});
+            actualizarPerfil(perfilActual);
+            pintar(valorActual, false);
+        };
+
+        aplicarEstilo(estilo);
         actualizarPerfil(perfilActual);
         pintar(valorActual, false);
 
@@ -151,6 +161,13 @@
                 actualizarPerfil(data.perfil);
             }
             pintar(data.valor, true);
+        });
+        socket.on('config', function (data) {
+            if (data && data.overlay) {
+                aplicarEstilo(data.overlay);
+                actualizarPerfil(perfilActual);
+                pintar(valorActual, false);
+            }
         });
     </script>
 </body>
