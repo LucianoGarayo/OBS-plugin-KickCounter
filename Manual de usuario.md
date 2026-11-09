@@ -6,6 +6,20 @@ Incluye una página de configuración con vista previa del overlay, atajos de te
 
 ---
 
+## Instalación en Windows 10 y 11
+
+1. Ejecutá `ContadorKick-Instalador-1.0.0.exe`.
+2. Si Windows muestra el aviso de SmartScreen, elegí **Más información** y después **Ejecutar de todas formas**. El instalador no está firmado digitalmente.
+3. Elegí la carpeta donde querés instalarlo. Por defecto se propone `%LOCALAPPDATA%\Programs\Contador Kick`, que no necesita permisos de administrador.
+4. Marcá si querés un acceso directo en el escritorio y si querés que se inicie junto con Windows.
+5. Terminá la instalación y dejá marcada la opción **Ejecutar Contador Kick**.
+
+El programa guarda `contador.txt`, `perfiles.json`, `contador.log` y la carpeta `copias/` en la misma carpeta donde se instala. Por eso el instalador no permite elegir `C:\Program Files` ni otras carpetas protegidas: elegí una carpeta donde tu usuario pueda escribir.
+
+Para desinstalarlo, usá **Configuración → Aplicaciones → Contador Kick** o el acceso **Desinstalar Contador Kick** del menú Inicio. Tus datos se conservan en la carpeta de instalación.
+
+---
+
 ## 1. Configuración inicial
 
 ### 1.1. Abrir el programa

@@ -17,6 +17,19 @@ Para una guía simple, paso a paso, mirá el [Manual de usuario](Manual%20de%20u
 
 ---
 
+## Instalador para Windows 10 y 11
+
+El instalador incluye el ejecutable, `config.json`, este ReadMe y el manual. Pregunta en qué carpeta instalarlo y crea los accesos directos y el desinstalador.
+
+- Carpeta por defecto: `%LOCALAPPDATA%\Programs\Contador Kick` (no requiere permisos de administrador).
+- El programa escribe `contador.txt`, `perfiles.json`, `contador.log` y `copias/` junto al ejecutable, así que la carpeta elegida tiene que ser escribible por el usuario. El instalador rechaza `Program Files` y la carpeta de Windows.
+- Opciones: acceso directo en el escritorio e inicio automático con Windows.
+- Al desinstalar se conservan los datos del contador, los perfiles y las copias.
+
+Para generarlo hace falta compilar el `.exe` en Windows y tener Inno Setup 6 o 7. Mirá **Compilar el ejecutable → Windows**.
+
+---
+
 ## Requisitos
 
 - Python 3.8 o superior.
@@ -453,12 +466,27 @@ El `.spec` incluye `templates/` y un `config.json` por defecto. El `config.json`
 
 ### Windows
 
-```bash
+Requisitos: Windows 10/11 de 64 bits, Python 3.12 e [Inno Setup 6 o 7](https://jrsoftware.org/isdl.php).
+
+1. Abrí una consola en la carpeta del proyecto.
+2. Ejecutá:
+
+   ```bat
+   compilar_windows.bat
+   ```
+
+El script crea el entorno `.venv-win`, instala `requirements-build.txt`, genera `dist\ContadorKick.exe` con `app.spec` y compila `instalador_windows.iss` con Inno Setup. El resultado es `dist\ContadorKick-Instalador-1.0.0.exe`.
+
+Si solo querés el ejecutable portátil:
+
+```bat
+py -3 -m venv .venv-win
+.venv-win\Scripts\activate
 pip install -r requirements-build.txt
 pyinstaller app.spec
 ```
 
-El ejecutable se genera en `dist/ContadorKick.exe`.
+El ejecutable queda en `dist\ContadorKick.exe` y necesita `config.json` al lado. `icono.ico` se usa como icono del `.exe` y del instalador.
 
 ### Linux Mint XFCE
 

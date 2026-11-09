@@ -15,6 +15,7 @@ build/
 dist/
 .build-linux/
 .venv-build/
+.venv-win/
 
 # Configuración local de herramientas
 .opencode/

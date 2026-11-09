@@ -1,6 +1,10 @@
 # -*- mode: python ; coding: utf-8 -*-
 
+import os
 import sys
+
+# PyInstaller solo usa el icono al generar un .exe de Windows.
+_icono = 'icono.ico' if sys.platform == 'win32' and os.path.exists('icono.ico') else None
 
 
 a = Analysis(
@@ -48,6 +52,7 @@ exe = EXE(
     a.datas,
     [],
     name='ContadorKick',
+    icon=_icono,
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,
