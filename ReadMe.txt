@@ -45,7 +45,10 @@ pip install -r requirements.txt
 python app.py
 ```
 
-En Linux también podés usar `./iniciar.sh`.
+En Linux también podés usar `./iniciar.sh`. Si descomprimiste el paquete
+`ContadorKick-Linux.zip`, ejecutá primero `./instalar.sh`: crea el entorno
+virtual e instala las dependencias solo, y después `./iniciar.sh` usa ese
+entorno.
 
 En Linux, la ventana de escritorio necesita GTK3 y PyGObject (en Linux Mint suelen venir instalados; si no, mirá **Ventana de escritorio** más abajo). En Windows y macOS se usa Tkinter, que viene incluido con Python.
 
@@ -457,6 +460,34 @@ curl -X POST http://127.0.0.1:5000/api/copias/restaurar \
 Los eventos y errores se guardan en `contador.log` (rotativo: 1 MB por archivo y 3 copias). Si la configuración falla, también se crea `error_config.txt` y se muestra un cuadro de diálogo en Windows.
 
 La conexión con Kick se reconecta automáticamente con espera progresiva si se cae.
+
+---
+
+## Pruebas automatizadas
+
+La suite usa `pytest` y no necesita OBS ni conexión a Internet: todas las pruebas
+trabajan sobre un directorio temporal y nunca tocan `config.json`, `perfiles.json`
+ni `contador.txt`.
+
+```bash
+python -m venv .venv-win
+.venv-win\Scripts\activate
+pip install -r requirements-dev.txt
+pytest
+```
+
+En Linux:
+
+```bash
+python3 -m venv .venv-build
+.venv-build/bin/activate
+pip install -r requirements-dev.txt
+pytest
+```
+
+Cubre la normalización de configuración, los perfiles de juego, los comandos del
+chat, las copias de seguridad, la API HTTP (incluida la autorización por token),
+el cliente de OBS WebSocket y el análisis de atajos.
 
 ---
 
