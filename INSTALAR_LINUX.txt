@@ -1,0 +1,47 @@
+Contador Kick - paquete para Linux
+==================================
+
+Contenido
+---------
+  app.py, ui_desktop.py, ui_tk.py, hotkeys.py, obs_client.py
+  templates/            Paginas del overlay y de la configuracion
+  config.json           Configuracion (editable con cualquier editor)
+  requirements.txt      Dependencias de Python
+  instalar.sh           Crea el entorno virtual e instala las dependencias
+  iniciar.sh            Arranca el programa
+  ReadMe.txt            Documentacion completa
+  Manual de usuario.md  Guia paso a paso
+
+Instalacion
+-----------
+  1. Descomprimi esta carpeta donde tu usuario pueda escribir.
+  2. Abri una terminal dentro de la carpeta.
+  3. chmod +x instalar.sh iniciar.sh
+  4. ./instalar.sh
+  5. ./iniciar.sh
+
+El paso 3 es necesario porque el ZIP se genero en Windows y no conserva el
+permiso de ejecucion de los scripts.
+
+Requisitos
+----------
+  Python 3.8 o superior (python3 -V).
+  En Linux Mint / Debian / Ubuntu puede faltar el modulo venv:
+    sudo apt install python3-venv
+  Para la ventana de escritorio: GTK3 y PyGObject (python3-gi).
+  En XFCE el icono de la bandeja necesita el plugin Indicator:
+    xfce4-indicator-plugin
+
+Uso con OBS
+-----------
+  Agrega una fuente Navegador con la URL http://127.0.0.1:5000
+  Si el puerto 5000 esta ocupado, el programa usa el siguiente y lo informa
+  en contador.log y en el menu del icono.
+
+Datos y desinstalacion
+----------------------
+  perfiles.json, contador.txt, contador.log y la carpeta copias/ se crean
+  junto a app.py.
+
+  Para desinstalar, borra esta carpeta. Si queres conservar el contador y
+  los perfiles, copia antes esos archivos.
