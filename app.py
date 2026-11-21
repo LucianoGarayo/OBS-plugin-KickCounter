@@ -11,6 +11,7 @@ import sys
 import threading
 import time
 import traceback
+import uuid
 import webbrowser
 from logging.handlers import RotatingFileHandler
 from urllib.parse import quote
@@ -738,7 +739,8 @@ def renombrar_perfil(nombre, nuevo_nombre):
         if nuevo_nombre == real:
             return real
 
-        if _resolver_perfil(nuevo_nombre) is not None:
+        existente = _resolver_perfil(nuevo_nombre)
+        if existente is not None and existente != real:
             raise ValueError("Ya existe un perfil con el nombre '%s'." % nuevo_nombre)
 
         nuevos = {}
@@ -1259,10 +1261,134 @@ def aplicar_obs(datos_obs):
 # -------------------------------------------------
 # Chat de Kick
 # -------------------------------------------------
-KICK_PUSHER_URL = (
-    "wss://ws-us2.pusher.com/app/32cbd69e4b950bf97679"
-    "?protocol=7&client=js&version=7.6.0&flash=false"
-)
+# Kick migró su chat de Pusher a Centrifugo en octubre de 2026 y revocó la
+# app key fija. El transporte y el token se negocian en cada conexión.
+KICK_REALTIME_BASE = "https://web.kick.com/api/v1/realtime"
+KICK_REALTIME_CABECERAS = {
+    "Content-Type": "application/json",
+    "Accept": "application/json",
+    "Origin": "https://kick.com",
+    "Referer": "https://kick.com/",
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+        "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+}
+
+
+def _post_json_kick(ruta, datos, timeout=15):
+    peticion = Request(
+        KICK_REALTIME_BASE + ruta,
+        data=json.dumps(datos).encode("utf-8"),
+        headers=KICK_REALTIME_CABECERAS,
+        method="POST",
+    )
+    with urlopen(peticion, timeout=timeout) as respuesta:
+        return json.loads(respuesta.read().decode("utf-8"))
+
+
+def _token_realtime(cliente_id):
+    datos = _post_json_kick("/auth/connection", {"client_id": cliente_id})
+    token = ((datos or {}).get("data") or {}).get("token")
+    if not token:
+        raise RuntimeError("Kick no devolvió un token para el chat.")
+    return token
+
+
+def _negociar_realtime():
+    """Pregunta a Kick qué transporte usar y devuelve (url, token, cliente_id)."""
+    cliente_id = str(uuid.uuid4())
+    datos = _post_json_kick(
+        "/connection",
+        {
+            "client": {"id": cliente_id, "type": "web"},
+            "capabilities": {
+                "accepted_providers": [
+                    {"provider": "pusher"},
+                    {"provider": "centrifugo"},
+                ]
+            },
+        },
+    )
+    conexiones = ((datos or {}).get("data") or {}).get("connections") or []
+    elegida = next(
+        (c for c in conexiones if c.get("provider") == "centrifugo"), None
+    )
+    if elegida is None:
+        raise RuntimeError(
+            "Kick no ofreció el transporte Centrifugo para el chat."
+        )
+    url = (elegida.get("credentials") or {}).get("url")
+    if not url:
+        raise RuntimeError("Kick no devolvió la URL del chat.")
+    return url, _token_realtime(cliente_id), cliente_id
+
+
+def _partir_marcos(texto):
+    """Centrifugo puede mandar varios marcos JSON en un mismo frame."""
+    for linea in (texto or "").splitlines():
+        linea = linea.strip()
+        if not linea:
+            continue
+        try:
+            yield json.loads(linea)
+        except ValueError:
+            log.warning("Marco de Kick ilegible: %s", linea[:120])
+
+
+def _extraer_mensaje_chat(marco, chatroom_id):
+    """Devuelve el evento de chat de una publicación, o None."""
+    push = marco.get("push") or {}
+    if push.get("channel") != "chatrooms.%s.v2" % chatroom_id:
+        return None
+    datos = (push.get("pub") or {}).get("data")
+    if not isinstance(datos, dict) or "event" not in datos:
+        return None
+    return json.dumps(datos)
+
+
+def _procesar_marco_realtime(ws, marco, chatroom_id, token_nuevo=None):
+    """Procesa un marco de Centrifugo. Devuelve el tipo de marco."""
+    if not isinstance(marco, dict):
+        return "otro"
+
+    if not marco:
+        # Ping de aplicación de Centrifugo: se responde con otro objeto vacío.
+        ws.send("{}")
+        return "ping"
+
+    if "push" in marco:
+        mensaje = _extraer_mensaje_chat(marco, chatroom_id)
+        if mensaje is not None:
+            procesar_mensaje_chat(mensaje)
+        return "push"
+
+    if "connect" in marco:
+        ws.send(
+            json.dumps(
+                {
+                    "id": 2,
+                    "subscribe": {"channel": "chatrooms.%s.v2" % chatroom_id},
+                }
+            )
+        )
+        return "connect"
+
+    if "subscribe" in marco:
+        return "subscribe"
+
+    if "refresh" in marco and token_nuevo is not None:
+        try:
+            ws.send(
+                json.dumps(
+                    {"id": marco.get("id"), "refresh": {"token": token_nuevo()}}
+                )
+            )
+        except Exception:
+            log.exception("No se pudo refrescar el token del chat de Kick")
+        return "refresh"
+
+    return "otro"
 
 
 def _leer_cantidad(partes):
@@ -1381,21 +1507,38 @@ def escuchar_chat_kick():
         aviso_chat = False
         evento_reconectar_chat.clear()
 
+        try:
+            url, token, cliente_id = _negociar_realtime()
+        except Exception as error:
+            log.warning("No se pudo negociar la conexión con Kick: %s", error)
+            if evento_reconectar_chat.is_set():
+                evento_reconectar_chat.clear()
+                espera = 1
+                continue
+            log.info("Reconectando al chat en %s segundo(s)...", espera)
+            _esperar_chat(espera)
+            espera = min(espera * 2, 60)
+            continue
+
         def on_open(ws):
-            nonlocal espera
-            espera = 1
-            suscripcion = {
-                "event": "pusher:subscribe",
-                "data": {
-                    "auth": "",
-                    "channel": "chatrooms.%s.v2" % chatroom_id,
-                },
-            }
-            ws.send(json.dumps(suscripcion))
-            log.info("Conectado al chat de Kick (chatroom %s).", chatroom_id)
+            ws.send(json.dumps({"id": 1, "connect": {"token": token}}))
 
         def on_message(ws, mensaje):
-            procesar_mensaje_chat(mensaje)
+            nonlocal espera
+            for marco in _partir_marcos(mensaje):
+                tipo = _procesar_marco_realtime(
+                    ws,
+                    marco,
+                    chatroom_id,
+                    token_nuevo=lambda: _token_realtime(cliente_id),
+                )
+                if tipo == "subscribe":
+                    # La suscripción confirmada es la única señal de éxito:
+                    # así un rechazo de credenciales no reintenta cada segundo.
+                    espera = 1
+                    log.info(
+                        "Conectado al chat de Kick (chatroom %s).", chatroom_id
+                    )
 
         def on_error(ws, error):
             log.warning("Error de conexión con Kick: %s", error)
@@ -1407,7 +1550,7 @@ def escuchar_chat_kick():
 
         try:
             ws = websocket.WebSocketApp(
-                KICK_PUSHER_URL,
+                url,
                 on_open=on_open,
                 on_message=on_message,
                 on_error=on_error,
@@ -1742,7 +1885,7 @@ def api_importar():
 
     try:
         resultado = importar_respaldo(datos)
-    except ValueError as error:
+    except (ValueError, ConfigError) as error:
         return jsonify({"error": str(error)}), 400
     except Exception as error:
         log.exception("No se pudo importar el respaldo")
