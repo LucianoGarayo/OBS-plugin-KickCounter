@@ -1,7 +1,7 @@
 {
-    "chatroom_id": 98636290,
+    "chatroom_id": null,
     "channel": "",
-    "usuarios_permitidos": ["gigatester01", "licaon465", "tintins2"],
+    "usuarios_permitidos": [],
     "host": "127.0.0.1",
     "puerto": 5000,
     "api_token": "",

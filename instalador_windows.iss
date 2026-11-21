@@ -56,7 +56,8 @@ Name: "inicio"; Description: "Iniciar Contador Kick al encender la computadora";
 
 [Files]
 Source: "dist\{#MiExe}"; DestDir: "{app}"; Flags: ignoreversion
-Source: "dist\config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
+; Configuración genérica del repositorio, sin datos del autor ni credenciales.
+Source: "config.json"; DestDir: "{app}"; Flags: onlyifdoesntexist uninsneveruninstall
 Source: "dist\ReadMe.txt"; DestDir: "{app}"; Flags: ignoreversion
 Source: "dist\Manual de usuario.md"; DestDir: "{app}"; Flags: ignoreversion
 
