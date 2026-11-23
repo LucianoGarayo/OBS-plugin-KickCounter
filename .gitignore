@@ -4,6 +4,10 @@ __pycache__/
 # Archivos generados en tiempo de ejecución
 contador.log
 contador.log.*
+contador.txt
+contador.txt.tmp
+config.json
+config.json.tmp
 error_config.txt
 error_servidor.txt
 perfiles.json
@@ -19,3 +23,7 @@ dist/
 
 # Configuración local de herramientas
 .opencode/
+
+# Artefactos de release (se publican en GitHub Releases)
+*.exe
+*.rar
