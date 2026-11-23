@@ -81,6 +81,9 @@ def sandbox(tmp_path, monkeypatch):
     monkeypatch.setattr(
         app_module, "ruta_config_incluida", str(tmp_path / "config-incluida.json")
     )
+    monkeypatch.setattr(
+        app_module, "ruta_config_ejemplo", str(tmp_path / "config-ejemplo.json")
+    )
     monkeypatch.setattr(app_module, "ruta_contador", str(tmp_path / "contador.txt"))
     monkeypatch.setattr(app_module, "ruta_perfiles", str(tmp_path / "perfiles.json"))
     monkeypatch.setattr(app_module, "ruta_log", str(tmp_path / "contador.log"))

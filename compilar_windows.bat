@@ -38,8 +38,8 @@ echo Generando ContadorKick.exe...
 python -m PyInstaller --noconfirm --clean app.spec
 if errorlevel 1 goto :error
 
-copy /Y "config.json" "dist\config.json" >nul
-copy /Y "ReadMe.txt" "dist\ReadMe.txt" >nul
+copy /Y "config.example.json" "dist\config.json" >nul
+copy /Y "README.md" "dist\README.md" >nul
 copy /Y "Manual de usuario.md" "dist\Manual de usuario.md" >nul
 
 set "ISCC="

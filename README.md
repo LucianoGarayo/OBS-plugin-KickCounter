@@ -19,7 +19,7 @@ Para una guía simple, paso a paso, mirá el [Manual de usuario](Manual%20de%20u
 
 ## Instalador para Windows 10 y 11
 
-El instalador incluye el ejecutable, `config.json`, este ReadMe y el manual. Pregunta en qué carpeta instalarlo y crea los accesos directos y el desinstalador.
+El instalador incluye el ejecutable, `config.json`, este README y el manual. Pregunta en qué carpeta instalarlo y crea los accesos directos y el desinstalador.
 
 - Carpeta por defecto: `%LOCALAPPDATA%\Programs\Contador Kick` (no requiere permisos de administrador).
 - El programa escribe `contador.txt`, `perfiles.json`, `contador.log` y `copias/` junto al ejecutable, así que la carpeta elegida tiene que ser escribible por el usuario. El instalador rechaza `Program Files` y la carpeta de Windows.
@@ -99,7 +99,7 @@ sudo apt install python3-gi python3-tk gir1.2-gtk-3.0 gir1.2-ayatanaappindicator
 
 ## Configuración (`config.json`)
 
-El archivo `config.json` debe estar junto a `app.py` (o junto al `.exe`). Se puede editar con el Bloc de notas.
+El archivo `config.json` debe estar junto a `app.py` (o junto al `.exe`). Se puede editar con el Bloc de notas. En el repositorio el modelo sin datos se llama `config.example.json`: si falta `config.json`, el programa usa ese archivo como base y recién crea `config.json` al guardar desde la interfaz.
 
 ```json
 {
@@ -493,7 +493,7 @@ el cliente de OBS WebSocket y el análisis de atajos.
 
 ## Compilar el ejecutable
 
-El `.spec` incluye `templates/` y un `config.json` por defecto. El `config.json` que esté junto al ejecutable tiene prioridad, así que podés editarlo sin recompilar.
+El `.spec` incluye `templates/` y `config.example.json` como configuración por defecto. El `config.json` que esté junto al ejecutable tiene prioridad, así que podés editarlo sin recompilar.
 
 ### Windows
 
@@ -517,7 +517,7 @@ pip install -r requirements-build.txt
 pyinstaller app.spec
 ```
 
-El ejecutable queda en `dist\ContadorKick.exe` y necesita `config.json` al lado. `icono.ico` se usa como icono del `.exe` y del instalador.
+El ejecutable queda en `dist\ContadorKick.exe` y necesita `config.json` al lado (el script lo copia desde `config.example.json`). `icono.ico` se usa como icono del `.exe` y del instalador.
 
 ### Linux Mint XFCE
 

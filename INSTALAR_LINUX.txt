@@ -9,7 +9,7 @@ Contenido
   requirements.txt      Dependencias de Python
   instalar.sh           Crea el entorno virtual e instala las dependencias
   iniciar.sh            Arranca el programa
-  ReadMe.txt            Documentacion completa
+  README.md             Documentacion completa
   Manual de usuario.md  Guia paso a paso
 
 Instalacion

@@ -37,6 +37,7 @@ else:
 
 ruta_config = os.path.join(directorio_base, "config.json")
 ruta_config_incluida = os.path.join(directorio_recursos, "config.json")
+ruta_config_ejemplo = os.path.join(directorio_recursos, "config.example.json")
 ruta_templates = os.path.join(directorio_recursos, "templates")
 ruta_contador = os.path.join(directorio_base, "contador.txt")
 ruta_perfiles = os.path.join(directorio_base, "perfiles.json")
@@ -361,13 +362,28 @@ def _normalizar_config_datos(datos, resolver_canal=False):
     return config, aviso
 
 
+def _ruta_config_disponible():
+    """Devuelve el primer archivo de configuración que exista, o None."""
+    for ruta in (ruta_config, ruta_config_incluida, ruta_config_ejemplo):
+        if os.path.exists(ruta):
+            return ruta
+    return None
+
+
 def cargar_config():
-    ruta = ruta_config if os.path.exists(ruta_config) else ruta_config_incluida
-    if not os.path.exists(ruta):
-        raise ConfigError(
-            "No se encontró config.json junto al ejecutable.\n"
-            "Copiá config.json al lado del programa."
+    ruta = _ruta_config_disponible()
+    if ruta is None:
+        if ES_CONGELADO:
+            raise ConfigError(
+                "No se encontró config.json junto al ejecutable.\n"
+                "Copiá config.json al lado del programa."
+            )
+        log.warning(
+            "No se encontró config.json ni config.example.json; "
+            "se usan los valores por defecto."
         )
+        config, _ = _normalizar_config_datos({})
+        return config
 
     try:
         with open(ruta, "r", encoding="utf-8") as archivo:

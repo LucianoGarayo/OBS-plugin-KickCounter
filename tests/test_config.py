@@ -298,3 +298,38 @@ class TestConfigSerializable:
         datos = app_module._config_serializable(config)
         datos["overlay"]["color"] = "#000000"
         assert config["overlay"]["color"] == "#ffffff"
+
+
+class TestCargarConfig:
+    def test_sin_archivos_usa_los_valores_por_defecto(self):
+        config = app_module.cargar_config()
+        assert config["puerto"] == app_module.CONFIG_POR_DEFECTO["puerto"]
+        assert config["asistente_completado"] is True
+        assert config["chat_activo"] is False
+
+    def test_usa_el_ejemplo_cuando_falta_config(self, sandbox):
+        (sandbox.tmp_path / "config-ejemplo.json").write_text(
+            '{"puerto": 5055, "asistente_completado": false}', encoding="utf-8"
+        )
+        config = app_module.cargar_config()
+        assert config["puerto"] == 5055
+        assert config["asistente_completado"] is False
+
+    def test_config_json_tiene_prioridad_sobre_el_ejemplo(self, sandbox):
+        (sandbox.tmp_path / "config-ejemplo.json").write_text(
+            '{"puerto": 5055}', encoding="utf-8"
+        )
+        (sandbox.tmp_path / "config.json").write_text(
+            '{"puerto": 6066}', encoding="utf-8"
+        )
+        assert app_module.cargar_config()["puerto"] == 6066
+
+    def test_config_json_invalido_sigue_fallando(self, sandbox):
+        (sandbox.tmp_path / "config.json").write_text("{no es json", encoding="utf-8")
+        with pytest.raises(app_module.ConfigError):
+            app_module.cargar_config()
+
+    def test_ejecutable_sin_config_falla(self, monkeypatch):
+        monkeypatch.setattr(app_module, "ES_CONGELADO", True)
+        with pytest.raises(app_module.ConfigError):
+            app_module.cargar_config()

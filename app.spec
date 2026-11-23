@@ -13,7 +13,7 @@ a = Analysis(
     binaries=[],
     datas=[
         ('templates', 'templates'),
-        ('config.json', '.'),
+        ('config.example.json', '.'),
     ],
     hiddenimports=[
         'engineio.async_drivers.threading',

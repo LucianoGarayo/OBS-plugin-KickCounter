@@ -82,7 +82,7 @@ fi
 [[ -f "$DIRECTORIO/app.spec" ]] || error "No se encontró app.spec en $DIRECTORIO."
 [[ -f "$DIRECTORIO/requirements-build.txt" ]] || error "No se encontró requirements-build.txt."
 [[ -d "$DIRECTORIO/templates" ]] || error "No se encontró la carpeta templates/."
-[[ -f "$DIRECTORIO/config.json" ]] || error "No se encontró config.json."
+[[ -f "$DIRECTORIO/config.example.json" ]] || error "No se encontró config.example.json."
 
 command -v "$PYTHON" >/dev/null 2>&1 \
     || error "No se encontró '$PYTHON'. Instalá Python 3 y volvé a intentar."
@@ -184,14 +184,14 @@ BINARIO="$DIRECTORIO/dist/$NOMBRE_APP"
 
 chmod +x "$BINARIO"
 
-# El ejecutable incluye un config.json de respaldo, pero el que está
+# El ejecutable incluye un config.example.json de respaldo, pero el que está
 # junto al binario tiene prioridad y es el que el usuario puede editar.
 if [[ ! -f "$DIRECTORIO/dist/config.json" ]]; then
-    cp "$DIRECTORIO/config.json" "$DIRECTORIO/dist/config.json"
+    cp "$DIRECTORIO/config.example.json" "$DIRECTORIO/dist/config.json"
 fi
 
-if [[ -f "$DIRECTORIO/ReadMe.txt" ]]; then
-    cp -f "$DIRECTORIO/ReadMe.txt" "$DIRECTORIO/dist/ReadMe.txt"
+if [[ -f "$DIRECTORIO/README.md" ]]; then
+    cp -f "$DIRECTORIO/README.md" "$DIRECTORIO/dist/README.md"
 fi
 
 mensaje "¡Listo!"
@@ -203,7 +203,7 @@ Ejecutable generado:
 Archivos para distribuir:
   dist/$NOMBRE_APP
   dist/config.json
-  dist/ReadMe.txt
+  dist/README.md
 
 Para ejecutarlo:
   ./dist/$NOMBRE_APP
